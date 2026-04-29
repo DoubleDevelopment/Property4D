@@ -11,54 +11,33 @@ export class ThemeService {
   readonly mode$ = this.modeSignal.asReadonly();
 
   constructor() {
-    this.applyInitialTheme();
+    this.initTheme();
+  }
+
+  private initTheme(): void {
+    const saved = localStorage.getItem(this.STORAGE_KEY) as ThemeMode | null;
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const mode: ThemeMode = saved === 'dark' || saved === 'light' ? saved : (prefersDark ? 'dark' : 'light');
+    this.setMode(mode);
+  }
+
+  private setMode(mode: ThemeMode): void {
+    this.modeSignal.set(mode);
+    localStorage.setItem(this.STORAGE_KEY, mode);
+
+    if (mode === 'dark') {
+      document.documentElement.classList.add('theme-dark');
+    } else {
+      document.documentElement.classList.remove('theme-dark');
+    }
   }
 
   toggle(): void {
-    const next: ThemeMode = this.modeSignal() === 'dark' ? 'light' : 'dark';
-    this.setMode(next);
+    const newMode: ThemeMode = this.modeSignal() === 'dark' ? 'light' : 'dark';
+    this.setMode(newMode);
   }
 
-  setMode(mode: ThemeMode): void {
-    this.modeSignal.set(mode);
-    this.applyMode(mode);
-    this.persist(mode);
-  }
-
-  private applyInitialTheme(): void {
-    const saved = this.readPersisted();
-    if (saved) {
-      this.setMode(saved);
-      return;
-    }
-
-    const prefersDark =
-      typeof window !== 'undefined' &&
-      window.matchMedia &&
-      window.matchMedia('(prefers-color-scheme: dark)').matches;
-
-    this.setMode(prefersDark ? 'dark' : 'light');
-  }
-
-  private applyMode(mode: ThemeMode): void {
-    if (typeof document === 'undefined') return;
-    const el = document.documentElement;
-    el.classList.toggle('theme-dark', mode === 'dark');
-  }
-
-  private persist(mode: ThemeMode): void {
-    try {
-      localStorage.setItem(this.STORAGE_KEY, mode);
-    } catch {
-    }
-  }
-
-  private readPersisted(): ThemeMode | null {
-    try {
-      const raw = localStorage.getItem(this.STORAGE_KEY);
-      return raw === 'dark' || raw === 'light' ? raw : null;
-    } catch {
-      return null;
-    }
+  setTheme(mode: ThemeMode): void {
+    this.setMode(mode);
   }
 }

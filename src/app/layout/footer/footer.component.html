@@ -1,20 +1,21 @@
 <footer class="footer">
-  <div class="container footer-inner">
-    <div class="footer-brand">
-      <div class="title">Property 4D</div>
-      <div class="subtitle text-muted">Space. Time. Value. Experience.</div>
-    </div>
+  <div class="container">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <span class="brand-title">Property 4D</span>
+        <p class="brand-tagline">Real estate visualized across space, time, value, and experience.</p>
+      </div>
 
-    <div class="footer-links">
-      <a routerLink="/about">About</a>
-      <a routerLink="/how-it-works">How it works</a>
-      <a routerLink="/support">Support</a>
-      <a routerLink="/privacy">Privacy</a>
-      <a routerLink="/terms">Terms</a>
-    </div>
+      <nav class="footer-links">
+        <a routerLink="/properties">Properties</a>
+        <a routerLink="/globe">Globe</a>
+        <a routerLink="/about">About</a>
+        <a routerLink="/login">Login</a>
+      </nav>
 
-    <div class="footer-meta text-muted">
-      <div>© {{ year }} Property 4D</div>
+      <div class="footer-meta">
+        <p>&copy; {{ currentYear }} Property 4D. All rights reserved.</p>
+      </div>
     </div>
   </div>
 </footer>

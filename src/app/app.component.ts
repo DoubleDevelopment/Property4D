@@ -5,9 +5,10 @@ import { AppShellComponent } from './layout/app-shell/app-shell.component';
   selector: 'app-root',
   standalone: true,
   imports: [AppShellComponent],
-  template: '<app-shell></app-shell>',
+  template: '<app-shell />',
   styles: []
 })
 export class AppComponent {
   title = 'Property 4D';
 }
+

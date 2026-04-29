@@ -10,7 +10,8 @@ $color-graphite-lighter: #6B6B6B;
 $color-ocean-deep: #A6BFE0;
 $color-ocean-light: #BFD1E8;
 
-$font-primary: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+$font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+$font-primary: $font-sans;
 $font-serif: 'Cormorant Garamond', Georgia, serif;
 
 $spacing-xs: 0.5rem;

@@ -1,8 +1,11 @@
+// Property4D Theme System
+// Light/Dark mode with gold/orange accents
+
 :root {
-  color-scheme: light;
+  // Light mode (default)
   --p4d-bg: #F8F7F4;
-  --p4d-surface: #FAFAFA;
-  --p4d-surface-2: rgba(250, 250, 250, 0.65);
+  --p4d-surface: #FFFFFF;
+  --p4d-surface-2: rgba(255, 255, 255, 0.72);
 
   --p4d-text: #2C2C2C;
   --p4d-text-muted: #6B6B6B;

@@ -1,13 +1,8 @@
 <div class="landing">
-  <!-- Full-Page Hero with 3D Globe -->
+  <!-- Full-Page Hero with Vanta.js Background -->
   <section class="hero-fullpage">
-    <div class="hero-overlay"></div>
+    <app-vanta-background effect="globe" minHeight="100vh" class="hero-vanta"></app-vanta-background>
     
-    <div class="hero-globe-container">
-      <div class="globe-preview-large"></div>
-      <div class="globe-glow"></div>
-    </div>
-
     <div class="hero-content fade-in">
       <div class="hero-badge">
         <span class="badge-icon">✦</span>
@@ -29,13 +24,13 @@
       </p>
 
       <div class="hero-actions">
-        <button class="btn btn-primary btn-large" (click)="navigateToGlobe()">
-          <span>Explore the Globe</span>
+        <a routerLink="/properties" class="btn btn-primary btn-large">
+          <span>Browse Properties</span>
           <span class="btn-icon">→</span>
-        </button>
-        <button class="btn btn-ghost btn-large" (click)="navigateToAuth()">
+        </a>
+        <a routerLink="/register" class="btn btn-ghost btn-large">
           Create Account
-        </button>
+        </a>
       </div>
 
       <div class="hero-trust-signals">
@@ -77,7 +72,7 @@
 
       <div class="value-grid">
         <div class="value-card card slide-up">
-          <div class="value-icon">🌍</div>
+          <div class="value-icon">◉</div>
           <h3>Spatial Intelligence</h3>
           <p>
             Navigate the world through an interactive 3D globe. 
@@ -87,7 +82,7 @@
         </div>
 
         <div class="value-card card slide-up">
-          <div class="value-icon">⏳</div>
+          <div class="value-icon">↻</div>
           <h3>Temporal Depth</h3>
           <p>
             Track development phases, ownership evolution, and architectural 
@@ -96,7 +91,7 @@
         </div>
 
         <div class="value-card card slide-up">
-          <div class="value-icon">💎</div>
+          <div class="value-icon">◆</div>
           <h3>Value Transparency</h3>
           <p>
             Understand growth, restoration, and refinement through visual timelines. 
@@ -105,7 +100,7 @@
         </div>
 
         <div class="value-card card slide-up">
-          <div class="value-icon">✨</div>
+          <div class="value-icon">✦</div>
           <h3>Premium Experience</h3>
           <p>
             Luxury, calm, and architectural beauty woven into every interaction. 
@@ -291,13 +286,13 @@
           Where every fracture becomes a golden seam.
         </p>
         <div class="cta-actions">
-          <button class="btn btn-primary btn-large" (click)="navigateToGlobe()">
+          <a routerLink="/globe" class="btn btn-primary btn-large">
             <span>Enter Property 4D</span>
             <span class="btn-icon">→</span>
-          </button>
-          <button class="btn btn-secondary btn-large" (click)="navigateToAuth()">
+          </a>
+          <a routerLink="/register" class="btn btn-secondary btn-large">
             Create Free Account
-          </button>
+          </a>
         </div>
         <p class="cta-note text-small text-muted">
           No credit card required • Explore 2,847 properties worldwide

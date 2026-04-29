@@ -21,8 +21,8 @@ export interface Property {
 export interface PropertyLocation {
   address: string;
   city: string;
+  province: string;
   country: string;
-  region: string;
   postalCode?: string;
 }
 
@@ -37,7 +37,7 @@ export interface PropertyTimeline {
 export interface PropertyFeature {
   name: string;
   value: string | number;
-  category: 'size' | 'amenity' | 'architectural' | 'investment';
+  category?: 'size' | 'amenity' | 'architectural' | 'investment';
 }
 
 export interface PropertyFilter {

@@ -1,163 +1,820 @@
-import { Injectable, signal } from '@angular/core';
-import * as THREE from 'three';
+import { Injectable, signal, computed } from '@angular/core';
+import maplibregl from 'maplibre-gl';
+import { polygonArea, polygonPerimeter, formatArea, formatLength } from '@core/utils/geo.utils';
 
-export interface GlobeNode {
+export interface PropertyMarker {
   id: string;
-  position: THREE.Vector3;
-  propertyId: string;
-  isHovered: boolean;
-  isSelected: boolean;
+  coordinates: [number, number];
+  title: string;
+  price: number;
+  type: string;
 }
+
+export interface ProvinceData {
+  code: string;
+  name: string;
+  center: [number, number];
+  zoom: number;
+}
+
+export type ZoomLevel = 'globe' | 'country' | 'province' | 'city';
+
+export interface DrawingMeasurements {
+  areaSqm: number;
+  perimeterM: number;
+  areaFormatted: string;
+  perimeterFormatted: string;
+}
+
+// South Africa province centers
+export const SA_PROVINCES: ProvinceData[] = [
+  { code: 'GP', name: 'Gauteng', center: [28.0473, -26.2041], zoom: 9 },
+  { code: 'WC', name: 'Western Cape', center: [19.0, -33.5], zoom: 7.5 },
+  { code: 'KZN', name: 'KwaZulu-Natal', center: [30.5, -29.2], zoom: 7.5 },
+  { code: 'EC', name: 'Eastern Cape', center: [26.5, -32.3], zoom: 7 },
+  { code: 'FS', name: 'Free State', center: [26.2, -29.1], zoom: 7 },
+  { code: 'MP', name: 'Mpumalanga', center: [30.2, -25.8], zoom: 8 },
+  { code: 'LP', name: 'Limpopo', center: [29.5, -23.5], zoom: 7 },
+  { code: 'NW', name: 'North West', center: [25.5, -25.8], zoom: 7 },
+  { code: 'NC', name: 'Northern Cape', center: [20.5, -29.0], zoom: 6 }
+];
+
+// South Africa center
+const SA_CENTER: [number, number] = [24.9916, -28.4793];
 
 @Injectable({
   providedIn: 'root'
 })
 export class GlobeService {
-  private scene: THREE.Scene | null = null;
-  private camera: THREE.PerspectiveCamera | null = null;
-  private renderer: THREE.WebGLRenderer | null = null;
-  private globe: THREE.Mesh | null = null;
-  private animationId: number | null = null;
+  private map: maplibregl.Map | null = null;
+  private container: HTMLElement | null = null;
+  private hoveredProvinceId: string | null = null;
 
-  private nodes = signal<GlobeNode[]>([]);
-  private selectedNode = signal<GlobeNode | null>(null);
-  private hoveredNode = signal<GlobeNode | null>(null);
+  private markers = signal<PropertyMarker[]>([]);
+  private selectedMarker = signal<PropertyMarker | null>(null);
+  private hoveredMarker = signal<PropertyMarker | null>(null);
+  private isLoaded = signal(false);
+  private currentZoom = signal<ZoomLevel>('globe');
+  private activeProvince = signal<string | null>(null);
 
-  readonly nodes$ = this.nodes.asReadonly();
-  readonly selectedNode$ = this.selectedNode.asReadonly();
-  readonly hoveredNode$ = this.hoveredNode.asReadonly();
+  // Polygon drawing state
+  private isDrawingMode = signal(false);
+  private drawingVertices = signal<[number, number][]>([]);
+  private drawingMeasurements = computed<DrawingMeasurements>(() => {
+    const verts = this.drawingVertices();
+    const area = polygonArea(verts);
+    const perimeter = polygonPerimeter(verts);
+    return {
+      areaSqm: area,
+      perimeterM: perimeter,
+      areaFormatted: formatArea(area),
+      perimeterFormatted: formatLength(perimeter)
+    };
+  });
 
-  initializeGlobe(container: HTMLElement): void {
-    this.scene = new THREE.Scene();
-    
-    this.camera = new THREE.PerspectiveCamera(
-      75,
-      container.clientWidth / container.clientHeight,
-      0.1,
-      1000
-    );
-    this.camera.position.set(7, 0, 0);
+  readonly markers$ = this.markers.asReadonly();
+  readonly selectedMarker$ = this.selectedMarker.asReadonly();
+  readonly hoveredMarker$ = this.hoveredMarker.asReadonly();
+  readonly isLoaded$ = this.isLoaded.asReadonly();
+  readonly currentZoom$ = this.currentZoom.asReadonly();
+  readonly activeProvince$ = this.activeProvince.asReadonly();
+  readonly isDrawingMode$ = this.isDrawingMode.asReadonly();
+  readonly drawingVertices$ = this.drawingVertices.asReadonly();
+  readonly drawingMeasurements$ = this.drawingMeasurements;
 
-    this.renderer = new THREE.WebGLRenderer({ 
-      antialias: true, 
-      alpha: true 
+  initializeGlobe(container: HTMLElement): Promise<void> {
+    this.container = container;
+
+    return new Promise((resolve, reject) => {
+      try {
+        const mapOptions: any = {
+          container: container,
+          style: this.getGlobeStyle(),
+          center: [25, 10], // Start looking at Africa from space
+          zoom: 2,
+          pitch: 0,
+          bearing: 0,
+          projection: { type: 'globe' },
+          attributionControl: false
+        };
+        this.map = new maplibregl.Map(mapOptions);
+
+        // Remove all bounds — free roam like Civilization
+        this.map.setMaxZoom(18);
+        this.map.setMinZoom(1.5);
+
+        this.map.on('load', () => {
+          this.setupGlobeLayers();
+          this.setupInteractions();
+          this.setupZoomTracking();
+          this.isLoaded.set(true);
+          resolve();
+        });
+
+        this.map.on('error', (e) => {
+          console.error('Map error:', e);
+        });
+
+      } catch (error) {
+        reject(error);
+      }
     });
-    this.renderer.setSize(container.clientWidth, container.clientHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    container.appendChild(this.renderer.domElement);
-
-    this.createGlobe();
-    this.addLights();
-    this.animate();
   }
 
-  private createGlobe(): void {
-    const geometry = new THREE.SphereGeometry(4, 128, 128);
-    const textureLoader = new THREE.TextureLoader();
-    
-    const material = new THREE.MeshPhongMaterial({
-      map: textureLoader.load('/earth.png'),
-      bumpMap: textureLoader.load('/earth.png'),
-      bumpScale: 0.05,
-      specular: new THREE.Color(0x333333),
-      shininess: 25
+  private getGlobeStyle(): maplibregl.StyleSpecification {
+    return {
+      version: 8,
+      name: 'Property4D Globe',
+      sky: {
+        'sky-color': '#0a0e17',
+        'horizon-color': '#0d1520',
+        'fog-color': '#080c14',
+        'sky-horizon-blend': 0.5,
+        'horizon-fog-blend': 0.5,
+        'fog-ground-blend': 0.8
+      } as any,
+      sources: {
+        'carto-dark': {
+          type: 'raster',
+          tiles: [
+            'https://a.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}@2x.png',
+            'https://b.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}@2x.png',
+            'https://c.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}@2x.png'
+          ],
+          tileSize: 256
+        },
+        'carto-labels': {
+          type: 'raster',
+          tiles: [
+            'https://a.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}@2x.png',
+            'https://b.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}@2x.png',
+            'https://c.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}@2x.png'
+          ],
+          tileSize: 256
+        }
+      },
+      layers: [
+        {
+          id: 'background',
+          type: 'background',
+          paint: { 'background-color': '#080c14' }
+        },
+        {
+          id: 'carto-dark-tiles',
+          type: 'raster',
+          source: 'carto-dark',
+          minzoom: 0,
+          maxzoom: 19,
+          paint: { 'raster-opacity': 0.85, 'raster-brightness-max': 0.7 }
+        },
+        {
+          id: 'carto-labels-tiles',
+          type: 'raster',
+          source: 'carto-labels',
+          minzoom: 4,
+          maxzoom: 19,
+          paint: { 'raster-opacity': 0.6 }
+        }
+      ],
+      glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf'
+    };
+  }
+
+  private setupGlobeLayers(): void {
+    if (!this.map) return;
+
+    // South Africa highlight beacon on the globe (visible at low zoom)
+    this.map.addSource('sa-point', {
+      type: 'geojson',
+      data: {
+        type: 'FeatureCollection',
+        features: [{
+          type: 'Feature',
+          properties: { name: 'South Africa' },
+          geometry: { type: 'Point', coordinates: SA_CENTER }
+        }]
+      }
     });
 
-    this.globe = new THREE.Mesh(geometry, material);
-    this.scene?.add(this.globe);
+    // Pulsing glow circle
+    this.map.addLayer({
+      id: 'sa-glow',
+      type: 'circle',
+      source: 'sa-point',
+      maxzoom: 5,
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 1.5, 20, 4, 40, 5, 0],
+        'circle-color': '#D4AF37',
+        'circle-opacity': 0.15,
+        'circle-blur': 1
+      }
+    });
+
+    // Core dot
+    this.map.addLayer({
+      id: 'sa-dot',
+      type: 'circle',
+      source: 'sa-point',
+      maxzoom: 5,
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 1.5, 6, 4, 12, 5, 0],
+        'circle-color': '#D4AF37',
+        'circle-opacity': 0.9,
+        'circle-stroke-width': 2,
+        'circle-stroke-color': '#FFFFFF'
+      }
+    });
+
+    // Label on globe
+    this.map.addLayer({
+      id: 'sa-label',
+      type: 'symbol',
+      source: 'sa-point',
+      maxzoom: 5,
+      layout: {
+        'text-field': 'South Africa',
+        'text-size': ['interpolate', ['linear'], ['zoom'], 1.5, 10, 4, 16],
+        'text-offset': [0, 1.8],
+        'text-font': ['Open Sans Regular']
+      },
+      paint: {
+        'text-color': '#D4AF37',
+        'text-halo-color': '#0a0e17',
+        'text-halo-width': 2
+      }
+    });
+
+    // Province boundaries (loaded from GeoJSON file)
+    this.map.addSource('sa-provinces', {
+      type: 'geojson',
+      data: '/assets/geo/sa-provinces.geojson'
+    });
+
+    // Province fills — hidden at globe level, visible on zoom
+    this.map.addLayer({
+      id: 'sa-provinces-fill',
+      type: 'fill',
+      source: 'sa-provinces',
+      minzoom: 4,
+      paint: {
+        'fill-color': [
+          'case',
+          ['boolean', ['feature-state', 'hover'], false],
+          '#D4AF37',
+          '#D4AF37'
+        ],
+        'fill-opacity': [
+          'case',
+          ['boolean', ['feature-state', 'hover'], false],
+          0.25,
+          0.08
+        ]
+      }
+    });
+
+    // Province borders
+    this.map.addLayer({
+      id: 'sa-provinces-border',
+      type: 'line',
+      source: 'sa-provinces',
+      minzoom: 4,
+      paint: {
+        'line-color': '#D4AF37',
+        'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.5, 6, 1.5, 8, 2],
+        'line-opacity': ['interpolate', ['linear'], ['zoom'], 4, 0.3, 6, 0.7, 8, 0.9]
+      }
+    });
+
+    // Province labels
+    this.map.addLayer({
+      id: 'sa-provinces-labels',
+      type: 'symbol',
+      source: 'sa-provinces',
+      minzoom: 5,
+      maxzoom: 10,
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 5, 11, 7, 15],
+        'text-font': ['Open Sans Regular'],
+        'text-allow-overlap': false
+      },
+      paint: {
+        'text-color': '#FFFFFF',
+        'text-halo-color': '#0a0e17',
+        'text-halo-width': 2,
+        'text-opacity': ['interpolate', ['linear'], ['zoom'], 5, 0.5, 6, 1]
+      }
+    });
   }
 
-  private addLights(): void {
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
-    this.scene?.add(ambientLight);
+  private setupInteractions(): void {
+    if (!this.map) return;
 
-    const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
-    directionalLight.position.set(5, 3, 5);
-    this.scene?.add(directionalLight);
+    // Click SA dot on globe → zoom to country
+    this.map.on('click', 'sa-dot', () => {
+      this.flyToSouthAfrica();
+    });
 
-    const pointLight = new THREE.PointLight(0xFFD700, 1.2, 25);
-    pointLight.position.set(-6, 0, 0);
-    this.scene?.add(pointLight);
+    this.map.on('click', 'sa-glow', () => {
+      this.flyToSouthAfrica();
+    });
+
+    // Hover on SA dot
+    this.map.on('mouseenter', 'sa-dot', () => {
+      if (this.map) this.map.getCanvas().style.cursor = 'pointer';
+    });
+    this.map.on('mouseleave', 'sa-dot', () => {
+      if (this.map) this.map.getCanvas().style.cursor = '';
+    });
+
+    // Province hover effect using feature-state
+    this.map.on('mousemove', 'sa-provinces-fill', (e) => {
+      if (!this.map || !e.features || !e.features[0]) return;
+      
+      this.map.getCanvas().style.cursor = 'pointer';
+      
+      const featureId = e.features[0].id;
+      if (this.hoveredProvinceId !== null && this.hoveredProvinceId !== String(featureId)) {
+        this.map.setFeatureState(
+          { source: 'sa-provinces', id: this.hoveredProvinceId },
+          { hover: false }
+        );
+      }
+      this.hoveredProvinceId = String(featureId);
+      this.map.setFeatureState(
+        { source: 'sa-provinces', id: this.hoveredProvinceId },
+        { hover: true }
+      );
+    });
+
+    this.map.on('mouseleave', 'sa-provinces-fill', () => {
+      if (!this.map) return;
+      this.map.getCanvas().style.cursor = '';
+      if (this.hoveredProvinceId !== null) {
+        this.map.setFeatureState(
+          { source: 'sa-provinces', id: this.hoveredProvinceId },
+          { hover: false }
+        );
+        this.hoveredProvinceId = null;
+      }
+    });
+
+    // Click province → zoom in
+    this.map.on('click', 'sa-provinces-fill', (e) => {
+      if (!e.features || !e.features[0]) return;
+      const props = e.features[0].properties;
+      if (props) {
+        const province = SA_PROVINCES.find(p => p.name === props['name']);
+        if (province) {
+          this.flyToProvince(province.code);
+        }
+      }
+    });
+
+    // Drawing mode: click on empty map to add vertices
+    this.map.on('click', (e) => {
+      if (!this.isDrawingMode()) return;
+      // Don't add vertex if clicking on an existing interactive layer
+      const features = this.map!.queryRenderedFeatures(e.point, {
+        layers: ['sa-dot', 'sa-glow', 'sa-provinces-fill', 'property-dot']
+      });
+      if (features && features.length > 0) return;
+
+      this.addDrawingVertex([e.lngLat.lng, e.lngLat.lat]);
+    });
   }
 
-  private animate = (): void => {
-    this.animationId = requestAnimationFrame(this.animate);
+  private setupZoomTracking(): void {
+    if (!this.map) return;
 
-    if (this.globe) {
-      this.globe.rotation.y += 0.0005;
-    }
+    this.map.on('zoom', () => {
+      if (!this.map) return;
+      const z = this.map.getZoom();
 
-    if (this.renderer && this.scene && this.camera) {
-      this.renderer.render(this.scene, this.camera);
-    }
-  };
+      if (z < 4) {
+        this.currentZoom.set('globe');
+        this.activeProvince.set(null);
+      } else if (z < 7) {
+        this.currentZoom.set('country');
+        this.activeProvince.set(null);
+      } else if (z < 11) {
+        this.currentZoom.set('province');
+      } else {
+        this.currentZoom.set('city');
+      }
+    });
+  }
 
-  addPropertyNode(propertyId: string, lat: number, lng: number): void {
-    const position = this.latLngToVector3(lat, lng, 4.1);
-    const node: GlobeNode = {
-      id: `node-${propertyId}`,
-      position,
-      propertyId,
-      isHovered: false,
-      isSelected: false
+  /** 
+   * Add or update property markers on the map using MapLibre layer sources.
+   * Markers are proper map-linked circles/symbols that scale with zoom.
+   */
+  addPropertyNode(propertyId: string, lat: number, lng: number, title = '', price = 0, type = 'residential'): void {
+    const marker: PropertyMarker = {
+      id: propertyId,
+      coordinates: [lng, lat],
+      title,
+      price,
+      type
     };
 
-    this.nodes.update(nodes => [...nodes, node]);
-    this.createNodeMesh(node);
-  }
-
-  private createNodeMesh(node: GlobeNode): void {
-    const geometry = new THREE.SphereGeometry(0.05, 16, 16);
-    const material = new THREE.MeshBasicMaterial({ 
-      color: 0xFFD700,
-      transparent: true,
-      opacity: 0.8
+    this.markers.update(m => {
+      const idx = m.findIndex(x => x.id === propertyId);
+      if (idx >= 0) {
+        // Update existing
+        const updated = [...m];
+        updated[idx] = marker;
+        return updated;
+      }
+      return [...m, marker];
     });
-    
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.copy(node.position);
-    mesh.userData = { nodeId: node.id };
-    
-    this.scene?.add(mesh);
+
+    this.refreshPropertyLayer();
   }
 
-  private latLngToVector3(lat: number, lng: number, radius: number): THREE.Vector3 {
-    const phi = (90 - lat) * (Math.PI / 180);
-    const theta = (lng + 180) * (Math.PI / 180);
-
-    const x = -(radius * Math.sin(phi) * Math.cos(theta));
-    const y = radius * Math.cos(phi);
-    const z = radius * Math.sin(phi) * Math.sin(theta);
-
-    return new THREE.Vector3(x, y, z);
+  removePropertyNode(propertyId: string): void {
+    this.markers.update(m => m.filter(x => x.id !== propertyId));
+    this.refreshPropertyLayer();
   }
 
-  selectNode(nodeId: string): void {
-    const node = this.nodes().find(n => n.id === nodeId);
-    if (node) {
-      this.selectedNode.set(node);
+  clearPropertyNodes(): void {
+    this.markers.set([]);
+    this.refreshPropertyLayer();
+  }
+
+  /** Build / rebuild the property markers GeoJSON source + layers */
+  private refreshPropertyLayer(): void {
+    if (!this.map) return;
+
+    const allMarkers = this.markers();
+
+    const geojson: any = {
+      type: 'FeatureCollection',
+      features: allMarkers.map(m => ({
+        type: 'Feature',
+        id: m.id,
+        properties: {
+          id: m.id,
+          title: m.title,
+          price: m.price,
+          type: m.type,
+          priceLabel: this.formatPrice(m.price)
+        },
+        geometry: {
+          type: 'Point',
+          coordinates: m.coordinates
+        }
+      }))
+    };
+
+    // Create or update source
+    const source = this.map.getSource('properties') as maplibregl.GeoJSONSource | undefined;
+    if (source) {
+      source.setData(geojson);
+    } else {
+      this.map.addSource('properties', { type: 'geojson', data: geojson });
+      this.addPropertyLayers();
     }
   }
 
-  hoverNode(nodeId: string | null): void {
-    const node = nodeId ? this.nodes().find(n => n.id === nodeId) : null;
-    this.hoveredNode.set(node ?? null);
+  private addPropertyLayers(): void {
+    if (!this.map) return;
+
+    // Outer glow (visible at mid zoom)
+    this.map.addLayer({
+      id: 'property-glow',
+      type: 'circle',
+      source: 'properties',
+      minzoom: 6,
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 8, 10, 14, 14, 22],
+        'circle-color': '#D4AF37',
+        'circle-opacity': 0.15,
+        'circle-blur': 1
+      }
+    });
+
+    // Core dot with type-based color
+    this.map.addLayer({
+      id: 'property-dot',
+      type: 'circle',
+      source: 'properties',
+      minzoom: 6,
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 4, 10, 7, 14, 10],
+        'circle-color': [
+          'match',
+          ['get', 'type'],
+          'luxury', '#FFD700',
+          'commercial', '#64B4FF',
+          'land', '#4CAF50',
+          '#D4AF37'
+        ],
+        'circle-opacity': 0.9,
+        'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 7, 1, 10, 2],
+        'circle-stroke-color': '#FFFFFF'
+      }
+    });
+
+    // Labels with price (visible at closer zoom)
+    this.map.addLayer({
+      id: 'property-labels',
+      type: 'symbol',
+      source: 'properties',
+      minzoom: 9,
+      layout: {
+        'text-field': ['get', 'priceLabel'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 9, 10, 12, 13],
+        'text-offset': [0, 1.2],
+        'text-anchor': 'top',
+        'text-font': ['Open Sans Regular'],
+        'text-allow-overlap': false
+      },
+      paint: {
+        'text-color': '#FFFFFF',
+        'text-halo-color': '#0a0e17',
+        'text-halo-width': 2
+      }
+    });
+
+    // Click handler
+    this.map.on('click', 'property-dot', (e) => {
+      if (!e.features || !e.features[0]) return;
+      const props = e.features[0].properties;
+      if (!props) return;
+      const id = props['id'];
+      const marker = this.markers().find(m => m.id === id);
+      if (marker) {
+        this.selectedMarker.set(marker);
+        this.map!.flyTo({
+          center: marker.coordinates,
+          zoom: 14,
+          pitch: 55,
+          duration: 1200
+        });
+      }
+    });
+
+    // Hover cursor
+    this.map.on('mouseenter', 'property-dot', () => {
+      if (this.map) this.map.getCanvas().style.cursor = 'pointer';
+    });
+    this.map.on('mouseleave', 'property-dot', () => {
+      if (this.map) this.map.getCanvas().style.cursor = '';
+    });
+  }
+
+  private formatPrice(price: number): string {
+    if (price >= 1000000) return `R${(price / 1000000).toFixed(1)}M`;
+    if (price >= 1000) return `R${(price / 1000).toFixed(0)}K`;
+    return `R${price}`;
+  }
+
+  // Navigation methods
+  flyToSouthAfrica(): void {
+    if (!this.map) return;
+    this.map.flyTo({
+      center: SA_CENTER,
+      zoom: 5.5,
+      pitch: 35,
+      bearing: 0,
+      duration: 3000,
+      essential: true
+    });
+  }
+
+  flyToProvince(provinceCode: string): void {
+    const province = SA_PROVINCES.find(p => p.code === provinceCode);
+    if (province && this.map) {
+      this.activeProvince.set(provinceCode);
+      this.map.flyTo({
+        center: province.center,
+        zoom: province.zoom,
+        pitch: 50,
+        bearing: -10,
+        duration: 2000,
+        essential: true
+      });
+    }
+  }
+
+  flyToLocation(lng: number, lat: number, zoom = 14): void {
+    if (this.map) {
+      this.map.flyTo({
+        center: [lng, lat],
+        zoom,
+        pitch: 60,
+        bearing: -20,
+        duration: 1500,
+        essential: true
+      });
+    }
+  }
+
+  resetView(): void {
+    if (this.map) {
+      this.activeProvince.set(null);
+      this.map.flyTo({
+        center: [25, 10],
+        zoom: 2,
+        pitch: 0,
+        bearing: 0,
+        duration: 2500
+      });
+    }
+  }
+
+  zoomIn(): void {
+    if (this.map) this.map.zoomIn({ duration: 300 });
+  }
+
+  zoomOut(): void {
+    if (this.map) this.map.zoomOut({ duration: 300 });
+  }
+
+  togglePitch(): void {
+    if (this.map) {
+      const currentPitch = this.map.getPitch();
+      this.map.easeTo({
+        pitch: currentPitch > 0 ? 0 : 60,
+        duration: 500
+      });
+    }
+  }
+
+  // ==================== POLYGON DRAWING ====================
+
+  startDrawingMode(): void {
+    if (!this.map) return;
+    this.isDrawingMode.set(true);
+    this.drawingVertices.set([]);
+    this.map.getCanvas().style.cursor = 'crosshair';
+    this.refreshDrawingLayers();
+  }
+
+  stopDrawingMode(): void {
+    this.isDrawingMode.set(false);
+    this.drawingVertices.set([]);
+    if (this.map) {
+      this.map.getCanvas().style.cursor = '';
+      this.removeDrawingLayers();
+    }
+  }
+
+  finishDrawing(): [number, number][] | null {
+    const verts = this.drawingVertices();
+    if (verts.length < 3) return null;
+    const closed = [...verts, verts[0]];
+    this.stopDrawingMode();
+    return closed;
+  }
+
+  undoLastVertex(): void {
+    const verts = this.drawingVertices();
+    if (verts.length > 0) {
+      this.drawingVertices.set(verts.slice(0, -1));
+      this.refreshDrawingLayers();
+    }
+  }
+
+  addDrawingVertex(coord: [number, number]): void {
+    if (!this.isDrawingMode()) return;
+    this.drawingVertices.update(v => [...v, coord]);
+    this.refreshDrawingLayers();
+  }
+
+  private refreshDrawingLayers(): void {
+    if (!this.map) return;
+
+    const verts = this.drawingVertices();
+    const geojson: any = {
+      type: 'FeatureCollection',
+      features: []
+    };
+
+    // Polygon fill + line (only when 2+ vertices)
+    if (verts.length >= 2) {
+      const ring = [...verts];
+      if (verts.length >= 3) ring.push(verts[0]); // close polygon
+
+      geojson.features.push({
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'LineString', coordinates: ring }
+      });
+    }
+
+    if (verts.length >= 3) {
+      const ring = [...verts, verts[0]];
+      geojson.features.push({
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'Polygon', coordinates: [ring] }
+      });
+    }
+
+    // Vertex points
+    geojson.features.push(...verts.map((v, i) => ({
+      type: 'Feature',
+      properties: { index: i + 1 },
+      geometry: { type: 'Point', coordinates: v }
+    })));
+
+    const source = this.map.getSource('drawing') as maplibregl.GeoJSONSource | undefined;
+    if (source) {
+      source.setData(geojson);
+    } else {
+      this.map.addSource('drawing', { type: 'geojson', data: geojson });
+      this.addDrawingLayers();
+    }
+  }
+
+  private addDrawingLayers(): void {
+    if (!this.map) return;
+
+    // Fill
+    this.map.addLayer({
+      id: 'draw-polygon-fill',
+      type: 'fill',
+      source: 'drawing',
+      filter: ['==', ['geometry-type'], 'Polygon'],
+      paint: {
+        'fill-color': '#D4AF37',
+        'fill-opacity': 0.15
+      }
+    });
+
+    // Line
+    this.map.addLayer({
+      id: 'draw-polygon-line',
+      type: 'line',
+      source: 'drawing',
+      filter: ['==', ['geometry-type'], 'LineString'],
+      paint: {
+        'line-color': '#D4AF37',
+        'line-width': 2,
+        'line-dasharray': [2, 2]
+      }
+    });
+
+    // Vertices
+    this.map.addLayer({
+      id: 'draw-vertex-points',
+      type: 'circle',
+      source: 'drawing',
+      filter: ['==', ['geometry-type'], 'Point'],
+      paint: {
+        'circle-radius': 6,
+        'circle-color': '#D4AF37',
+        'circle-stroke-width': 2,
+        'circle-stroke-color': '#FFFFFF'
+      }
+    });
+
+    // Vertex labels (index numbers)
+    this.map.addLayer({
+      id: 'draw-vertex-labels',
+      type: 'symbol',
+      source: 'drawing',
+      filter: ['==', ['geometry-type'], 'Point'],
+      layout: {
+        'text-field': ['get', 'index'],
+        'text-size': 11,
+        'text-offset': [0, -1.2],
+        'text-anchor': 'bottom',
+        'text-font': ['Open Sans Regular']
+      },
+      paint: {
+        'text-color': '#FFFFFF',
+        'text-halo-color': '#0a0e17',
+        'text-halo-width': 2
+      }
+    });
+  }
+
+  private removeDrawingLayers(): void {
+    if (!this.map) return;
+    ['draw-polygon-fill', 'draw-polygon-line', 'draw-vertex-points', 'draw-vertex-labels'].forEach(id => {
+      if (this.map!.getLayer(id)) this.map!.removeLayer(id);
+    });
+    if (this.map.getSource('drawing')) this.map.removeSource('drawing');
   }
 
   dispose(): void {
-    if (this.animationId) {
-      cancelAnimationFrame(this.animationId);
+    if (this.map) {
+      // Remove drawing layers
+      this.removeDrawingLayers();
+      // Remove property layers
+      ['property-glow', 'property-dot', 'property-labels'].forEach(id => {
+        if (this.map!.getLayer(id)) this.map!.removeLayer(id);
+      });
+      if (this.map.getSource('properties')) this.map.removeSource('properties');
+      this.map.remove();
+      this.map = null;
     }
-    
-    this.renderer?.dispose();
-    this.scene?.clear();
   }
 
-  onResize(width: number, height: number): void {
-    if (this.camera && this.renderer) {
-      this.camera.aspect = width / height;
-      this.camera.updateProjectionMatrix();
-      this.renderer.setSize(width, height);
-    }
+  onResize(): void {
+    if (this.map) this.map.resize();
   }
 }

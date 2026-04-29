@@ -1,0 +1,102 @@
+<div class="modal-overlay" (click)="onClose()">
+  <div class="modal-panel" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Create New Listing</h2>
+      <button class="close-btn" (click)="onClose()">×</button>
+    </div>
+
+    @if (polygonData) {
+      <div class="polygon-summary">
+        <div class="poly-stat"><span>Area</span><b>{{ polygonData.areaFormatted }}</b></div>
+        <div class="poly-stat"><span>Perimeter</span><b>{{ polygonData.perimeterFormatted }}</b></div>
+        <div class="poly-stat"><span>Vertices</span><b>{{ polygonData.coordinates.length }}</b></div>
+      </div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="modal-form">
+      <div class="form-scroll">
+        <fieldset class="form-section">
+          <legend>Basic Info</legend>
+          <div class="field-group">
+            <label>Title <span class="req">*</span></label>
+            <input type="text" formControlName="title" placeholder="Modern Villa in Sandton" />
+            @if (hasError('title','required')) { <span class="err">Required</span> }
+            @if (hasError('title','minlength')) { <span class="err">Min 5 chars</span> }
+          </div>
+          <div class="field-group">
+            <label>Description <span class="req">*</span></label>
+            <textarea formControlName="description" rows="3" placeholder="Describe..."></textarea>
+            @if (hasError('description','required')) { <span class="err">Required</span> }
+            @if (hasError('description','minlength')) { <span class="err">Min 20 chars</span> }
+          </div>
+          <div class="field-row">
+            <div class="field-group">
+              <label>Type <span class="req">*</span></label>
+              <select formControlName="type"><option *ngFor="let t of propertyTypes" [value]="t">{{t|titlecase}}</option></select>
+            </div>
+            <div class="field-group">
+              <label>Status <span class="req">*</span></label>
+              <select formControlName="status"><option *ngFor="let s of propertyStatuses" [value]="s">{{s|titlecase}}</option></select>
+            </div>
+          </div>
+          <div class="field-group">
+            <label>Price (ZAR) <span class="req">*</span></label>
+            <input type="number" formControlName="price" placeholder="2500000" />
+            @if (hasError('price','required')) { <span class="err">Required</span> }
+            @if (hasError('price','min')) { <span class="err">Must be > 0</span> }
+          </div>
+        </fieldset>
+
+        <fieldset class="form-section">
+          <legend>Location</legend>
+          <div class="field-group">
+            <label>Address <span class="req">*</span></label>
+            <input type="text" formControlName="address" placeholder="123 Main St" />
+            @if (hasError('address','required')) { <span class="err">Required</span> }
+          </div>
+          <div class="field-row three">
+            <div class="field-group"><label>City <span class="req">*</span></label><input type="text" formControlName="city"/></div>
+            <div class="field-group"><label>Province <span class="req">*</span></label><input type="text" formControlName="province"/></div>
+            <div class="field-group"><label>Postal</label><input type="text" formControlName="postalCode"/></div>
+          </div>
+          <div class="field-group"><label>Country</label><input type="text" formControlName="country" readonly/></div>
+        </fieldset>
+
+        <fieldset class="form-section">
+          <legend>Features</legend>
+          <div class="features-list" formArrayName="features">
+            <div *ngFor="let f of features.controls; let i=index" class="feature-row" [formGroupName]="i">
+              <input type="text" formControlName="name" placeholder="Name"/>
+              <input type="text" formControlName="value" placeholder="Value"/>
+              <select formControlName="category"><option *ngFor="let c of featureCategories" [value]="c">{{c|titlecase}}</option></select>
+              <button type="button" class="icon-btn" (click)="removeFeature(i)">×</button>
+            </div>
+          </div>
+          <button type="button" class="add-btn" (click)="addFeature()">+ Add Feature</button>
+        </fieldset>
+
+        <fieldset class="form-section">
+          <legend>Images <span class="req">*</span></legend>
+          <div class="images-list" formArrayName="images">
+            <div *ngFor="let img of images.controls; let i=index" class="image-row">
+              <input type="text" [formControlName]="i" placeholder="Image URL"/>
+              <button type="button" class="icon-btn" (click)="removeImage(i)">×</button>
+            </div>
+          </div>
+          <button type="button" class="add-btn" (click)="addImage()">+ Add Image</button>
+        </fieldset>
+      </div>
+
+      @if (submitError()) {
+        <div class="form-error">{{ submitError() }}</div>
+      }
+
+      <div class="modal-actions">
+        <button type="button" class="btn secondary" (click)="onClose()">Cancel</button>
+        <button type="submit" class="btn primary" [disabled]="isSubmitting()">
+          {{ isSubmitting() ? 'Creating...' : 'Create Listing' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

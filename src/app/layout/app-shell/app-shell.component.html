@@ -1,11 +1,7 @@
-<div class="app-shell">
-  <app-header></app-header>
-
-  <main class="app-main">
-    <router-outlet></router-outlet>
-  </main>
-
+<app-header></app-header>
+<main class="main-content">
+  <router-outlet></router-outlet>
+</main>
+@if (showFooter) {
   <app-footer></app-footer>
-
-  <app-toast-host></app-toast-host>
-</div>
+}

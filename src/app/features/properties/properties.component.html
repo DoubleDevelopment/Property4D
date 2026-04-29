@@ -1,53 +1,46 @@
 <div class="properties-page">
   <div class="container">
-    <header class="page-header fade-in">
-      <h1>Property Listings</h1>
-      <p class="text-muted">Explore our curated collection</p>
+    <header class="page-header">
+      <h1>Explore Properties</h1>
+      <p class="text-subtitle">Discover exceptional real estate across the globe</p>
     </header>
 
     @if (isLoading()) {
-      <div class="loading">
+      <div class="loading-state">
+        <div class="spinner"></div>
         <p>Loading properties...</p>
       </div>
+    } @else if (properties().length === 0) {
+      <div class="empty-state">
+        <div class="empty-icon">◇</div>
+        <h2>No Properties Found</h2>
+        <p>Check back soon for new listings.</p>
+      </div>
     } @else {
-      <div class="properties-grid slide-up">
+      <div class="properties-grid">
         @for (property of properties(); track property.id) {
-          <a [routerLink]="['/properties', property.id]" class="property-card card">
+          <a [routerLink]="['/properties', property.id]" class="property-card">
             <div class="property-image">
-              @if (property.images.length > 0) {
-                <img [src]="property.images[0]" [alt]="property.title" />
+              @if (property.images && property.images.length > 0) {
+                <img [src]="property.images[0]" [alt]="property.title" loading="lazy">
+              } @else {
+                <div class="image-placeholder">
+                  <span>◈</span>
+                </div>
               }
-
-              <button
-                type="button"
-                class="save-button"
-                [class.saved]="isSaved(property.id)"
-                (click)="toggleWatchlist(property, $event)"
-              >
-                @if (isSaved(property.id)) {
-                  <span>Saved</span>
-                } @else {
-                  <span>Save</span>
-                }
-              </button>
+              <div class="property-badge">{{ property.status }}</div>
             </div>
-            <div class="property-content">
-              <h3>{{ property.title }}</h3>
-              <p class="property-location text-small text-muted">
-                {{ property.location.city }}, {{ property.location.country }}
-              </p>
-              <p class="property-price text-gold">
-                {{ formatPrice(property.price, property.currency) }}
-              </p>
-              <p class="property-description text-small">
-                {{ property.description }}
-              </p>
+            <div class="property-info">
+              <h3 class="property-title">{{ property.title }}</h3>
+              <p class="property-location">{{ property.location.city }}, {{ property.location.country }}</p>
+              <p class="property-price">{{ formatPrice(property.price, property.currency) }}</p>
+              <div class="property-features">
+                @for (feature of property.features.slice(0, 3); track feature.name) {
+                  <span class="feature">{{ feature.name }}: {{ feature.value }}</span>
+                }
+              </div>
             </div>
           </a>
-        } @empty {
-          <div class="empty-state">
-            <p class="text-muted">No properties available at this time.</p>
-          </div>
         }
       </div>
     }

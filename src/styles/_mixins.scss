@@ -1,6 +1,8 @@
+// Property4D Mixins
+
 @mixin kintsukuroi-seam {
   position: relative;
-  
+
   &::after {
     content: '';
     position: absolute;
@@ -19,7 +21,7 @@
     opacity: 0.6;
     transition: opacity $transition-normal;
   }
-  
+
   &:hover::after {
     opacity: 1;
   }
@@ -45,7 +47,7 @@
 
 @mixin breathing-space {
   padding: $spacing-lg;
-  
+
   @media (max-width: $breakpoint-tablet) {
     padding: $spacing-md;
   }
@@ -57,7 +59,7 @@
   box-shadow: var(--p4d-shadow-subtle);
   @include breathing-space;
   @include calm-transition;
-  
+
   &:hover {
     box-shadow: var(--p4d-shadow-gold);
     transform: translateY(-2px);
@@ -73,7 +75,7 @@
 
 @mixin fracture-line {
   position: relative;
-  
+
   &::before {
     content: '';
     position: absolute;
@@ -92,8 +94,15 @@
     transform-origin: center;
     transition: transform $transition-slow ease-out;
   }
-  
+
   &.active::before {
     transform: translateY(-50%) scaleX(1);
   }
+}
+
+@mixin glass-panel {
+  background: var(--p4d-surface-2);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--p4d-border);
+  border-radius: $border-radius-md;
 }

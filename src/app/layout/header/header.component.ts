@@ -1,14 +1,12 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
-
 import { AuthService } from '@core/auth/auth.service';
 import { ThemeService } from '@core/services/theme.service';
 
 @Component({
   selector: 'app-header',
   standalone: true,
-  imports: [CommonModule, RouterLink, RouterLinkActive],
+  imports: [RouterLink, RouterLinkActive],
   templateUrl: './header.component.html',
   styleUrl: './header.component.scss'
 })
@@ -30,19 +28,15 @@ export class HeaderComponent {
     this.isMenuOpen.set(false);
   }
 
+  navigateTo(path: string): void {
+    this.router.navigate([path]);
+    this.closeMenu();
+  }
+
   logout(): void {
-    this.closeMenu();
     this.authService.logout();
-  }
-
-  navigateToLogin(): void {
+    this.router.navigate(['/']);
     this.closeMenu();
-    this.router.navigate(['/auth/login']);
-  }
-
-  navigateToRegister(): void {
-    this.closeMenu();
-    this.router.navigate(['/auth/register']);
   }
 
   toggleTheme(): void {

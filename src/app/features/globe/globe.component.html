@@ -1,10 +1,140 @@
 <div class="globe-page">
+  <!-- Futuristic Loader -->
+  <app-globe-loader 
+    [isLoading]="isLoading()" 
+    [status]="loadingStatus()"
+    [progress]="loadingProgress()"
+    [showProgress]="true">
+  </app-globe-loader>
+
+  <!-- Globe Container (the actual map) -->
   <div class="globe-container" #globeContainer></div>
   
-  <div class="globe-ui">
-    <div class="globe-info">
-      <h1>Property 4D Globe</h1>
-      <p class="text-muted">Navigate properties in 3D space</p>
+  <!-- UI Overlay — fades in after loading -->
+  <div class="globe-ui" [class.visible]="!isLoading()">
+
+    <!-- Globe-level hint (visible at space zoom) -->
+    @if (zoomLevel === 'globe') {
+      <div class="globe-hint">
+        <span class="hint-text">Click the gold marker to explore South Africa</span>
+      </div>
+    }
+
+    <!-- Country / Province level header -->
+    @if (zoomLevel !== 'globe') {
+      <div class="globe-header">
+        <div class="globe-title">
+          <button class="back-btn" (click)="onResetView()" title="Back to Globe">←</button>
+          <span class="title-icon">◉</span>
+          <h1>{{ activeProvince ? activeProvince : 'South Africa' }}</h1>
+        </div>
+        <div class="globe-breadcrumb">
+          <span class="crumb" (click)="onResetView()">Globe</span>
+          <span class="crumb-sep">›</span>
+          <span class="crumb" (click)="onFlyToSA()">South Africa</span>
+          @if (activeProvince) {
+            <span class="crumb-sep">›</span>
+            <span class="crumb active">{{ activeProvince }}</span>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- Search & Filters — visible at country+ zoom -->
+    @if (zoomLevel === 'country' || zoomLevel === 'province' || zoomLevel === 'city') {
+      <div class="globe-controls">
+        <div class="search-box">
+          <input type="text" placeholder="Search location or property..." class="search-input">
+          <button class="search-btn">↗</button>
+        </div>
+        @if (zoomLevel !== 'city') {
+          <div class="filter-chips">
+            <button class="chip active">All</button>
+            <button class="chip">Residential</button>
+            <button class="chip">Commercial</button>
+            <button class="chip">Land</button>
+            <button class="chip">Luxury</button>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- Navigation Controls — always visible -->
+    <div class="globe-nav">
+      <button class="nav-btn" title="Zoom In" (click)="onZoomIn()">+</button>
+      <button class="nav-btn" title="Zoom Out" (click)="onZoomOut()">−</button>
+      <div class="nav-divider"></div>
+      <button class="nav-btn" title="Toggle Perspective" (click)="onTogglePitch()">◇</button>
+      <button class="nav-btn" title="Reset Globe" (click)="onResetView()">⟲</button>
     </div>
+
+    <!-- Province Quick Nav — visible at country/province level -->
+    @if (zoomLevel === 'country' || zoomLevel === 'province') {
+      <div class="province-nav">
+        <span class="nav-label">Provinces</span>
+        <div class="province-list">
+          @for (province of provinces; track province.code) {
+            <button 
+              class="province-btn" 
+              [class.active]="activeProvince === province.code"
+              [title]="province.name"
+              (click)="onProvinceClick(province.code)">
+              {{ province.code }}
+            </button>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- Zoom level indicator -->
+    <div class="zoom-indicator">
+      <div class="zoom-dot" [class.active]="zoomLevel === 'globe'"></div>
+      <div class="zoom-line"></div>
+      <div class="zoom-dot" [class.active]="zoomLevel === 'country'"></div>
+      <div class="zoom-line"></div>
+      <div class="zoom-dot" [class.active]="zoomLevel === 'province'"></div>
+      <div class="zoom-line"></div>
+      <div class="zoom-dot" [class.active]="zoomLevel === 'city'"></div>
+    </div>
+
+    <!-- Create Listing Button (visible at province/city zoom, not drawing) -->
+    @if (!isDrawingMode && zoomLevel !== 'globe' && zoomLevel !== 'country') {
+      <div class="create-listing-btn-wrapper">
+        <button class="create-listing-btn" (click)="onStartDrawing()">
+          ✎ Draw Property Boundary
+        </button>
+      </div>
+    }
+
+    <!-- Drawing HUD -->
+    @if (isDrawingMode) {
+      <div class="drawing-hud">
+        <div class="drawing-info">
+          <span class="draw-label">Drawing Mode</span>
+          <span class="draw-hint">Click on map to add vertices • Min 3 to finish</span>
+          <span class="draw-stats">
+            Vertices: {{ vertexCount }}
+            @if (drawingMeasurements.areaSqm > 0) {
+              | Area: {{ drawingMeasurements.areaFormatted }}
+              | Perimeter: {{ drawingMeasurements.perimeterFormatted }}
+            }
+          </span>
+        </div>
+        <div class="drawing-actions">
+          <button class="draw-btn undo" (click)="onUndoVertex()" title="Undo last point">↩ Undo</button>
+          <button class="draw-btn cancel" (click)="onCancelDrawing()">Cancel</button>
+          <button class="draw-btn finish" (click)="onFinishDrawing()" [disabled]="vertexCount < 3">Finish</button>
+        </div>
+      </div>
+    }
   </div>
+
+  <!-- Property Creation Modal -->
+  @if (showCreationModal()) {
+    <app-property-creation-modal
+      [polygonData]="polygonData"
+      (close)="onModalClose()"
+      (created)="onPropertyCreated($event)">
+    </app-property-creation-modal>
+  }
 </div>

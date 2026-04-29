@@ -12,6 +12,7 @@ dist
 dist-ssr
 *.local
 
+# Angular cache
 .angular
 
 # Editor directories and files
