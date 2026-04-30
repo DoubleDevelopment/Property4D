@@ -1,26 +1,89 @@
 <div class="properties-page">
   <div class="container">
-    <header class="page-header">
-      <h1>Explore Properties</h1>
-      <p class="text-subtitle">Discover exceptional real estate across the globe</p>
+
+    <!-- Hero strip -->
+    <header class="listings-hero">
+      <div class="hero-text">
+        <span class="eyebrow">LISTINGS</span>
+        <h1>Explore the Portfolio</h1>
+        <p class="hero-sub">Every property is a node on the Property4D globe. Click <em>View on Globe</em> for a live virtual fly-in.</p>
+      </div>
+
+      <div class="hero-stats" aria-label="Portfolio stats">
+        <div class="stat">
+          <span class="stat-value">{{ stats().total }}</span>
+          <span class="stat-label">Listings</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value">{{ stats().countries }}</span>
+          <span class="stat-label">Markets</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value">{{ formatCompact(stats().avgPrice) }}</span>
+          <span class="stat-label">Avg. Price</span>
+        </div>
+      </div>
     </header>
 
+    <!-- Toolbar: search + chip filters -->
+    <div class="listings-toolbar">
+      <div class="search-field">
+        <span class="search-icon">⌕</span>
+        <input
+          type="text"
+          placeholder="Search by title, city, province, or country…"
+          [ngModel]="searchTerm()"
+          (ngModelChange)="searchTerm.set($event)"
+          aria-label="Search properties" />
+        @if (searchTerm()) {
+          <button class="clear-btn" (click)="searchTerm.set('')" aria-label="Clear search">×</button>
+        }
+      </div>
+
+      <div class="chip-row">
+        @for (f of typeFilters; track f.key) {
+          <button
+            class="chip"
+            [class.active]="activeType() === f.key"
+            (click)="setType(f.key)">
+            {{ f.label }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <!-- Results count -->
+    @if (!isLoading() && properties().length > 0) {
+      <div class="results-count">
+        Showing <strong>{{ filteredProperties().length }}</strong> of {{ properties().length }}
+      </div>
+    }
+
+    <!-- States -->
     @if (isLoading()) {
       <div class="loading-state">
         <div class="spinner"></div>
-        <p>Loading properties...</p>
+        <p>Loading properties…</p>
       </div>
     } @else if (properties().length === 0) {
       <div class="empty-state">
         <div class="empty-icon">◇</div>
-        <h2>No Properties Found</h2>
-        <p>Check back soon for new listings.</p>
+        <h2>No Properties Yet</h2>
+        <p>Listings will appear here as they are added.</p>
+      </div>
+    } @else if (filteredProperties().length === 0) {
+      <div class="empty-state">
+        <div class="empty-icon">⌕</div>
+        <h2>No matches</h2>
+        <p>Try a different search term or clear your filters.</p>
+        <button class="btn btn-secondary" (click)="clearFilters()">Clear filters</button>
       </div>
     } @else {
       <div class="properties-grid">
-        @for (property of properties(); track property.id) {
-          <a [routerLink]="['/properties', property.id]" class="property-card">
-            <div class="property-image">
+        @for (property of filteredProperties(); track property.id) {
+          <article class="property-card">
+
+            <a class="card-image" [routerLink]="['/properties', property.id]" [attr.aria-label]="property.title">
               @if (property.images && property.images.length > 0) {
                 <img [src]="property.images[0]" [alt]="property.title" loading="lazy">
               } @else {
@@ -28,19 +91,44 @@
                   <span>◈</span>
                 </div>
               }
-              <div class="property-badge">{{ property.status }}</div>
-            </div>
-            <div class="property-info">
-              <h3 class="property-title">{{ property.title }}</h3>
-              <p class="property-location">{{ property.location.city }}, {{ property.location.country }}</p>
-              <p class="property-price">{{ formatPrice(property.price, property.currency) }}</p>
-              <div class="property-features">
-                @for (feature of property.features.slice(0, 3); track feature.name) {
-                  <span class="feature">{{ feature.name }}: {{ feature.value }}</span>
-                }
+              <div class="card-badges">
+                <span class="badge type type-{{ property.type }}">{{ property.type }}</span>
+                <span class="badge status status-{{ property.status }}">{{ property.status }}</span>
+              </div>
+            </a>
+
+            <div class="card-body">
+              <a class="card-title" [routerLink]="['/properties', property.id]">
+                {{ property.title }}
+              </a>
+              <p class="card-location">
+                <span class="loc-pin">◉</span>
+                {{ property.location.city }}, {{ property.location.province }}
+              </p>
+
+              <div class="card-price-row">
+                <span class="price">{{ formatPrice(property.price, property.currency) }}</span>
+              </div>
+
+              @if (property.features && property.features.length > 0) {
+                <div class="feature-chips">
+                  @for (feature of property.features.slice(0, 3); track feature.name) {
+                    <span class="feature-chip">{{ feature.name }}: {{ feature.value }}</span>
+                  }
+                </div>
+              }
+
+              <div class="card-actions">
+                <a class="btn btn-ghost" [routerLink]="['/properties', property.id]">Details</a>
+                <button
+                  class="btn btn-primary"
+                  (click)="viewOnGlobe(property, $event)"
+                  title="Open this property on the 3D globe">
+                  ◉ View on Globe
+                </button>
               </div>
             </div>
-          </a>
+          </article>
         }
       </div>
     }

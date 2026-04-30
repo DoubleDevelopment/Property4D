@@ -7,21 +7,52 @@
     [showProgress]="true">
   </app-globe-loader>
 
-  <!-- Globe Container (the actual map) -->
-  <div class="globe-container" #globeContainer></div>
+  <!-- Space view: custom Three.js 3D Earth -->
+  @if (viewMode() === 'space') {
+    <app-globe-3d
+      class="globe-3d-layer"
+      [markers]="spaceMarkers"
+      (markerClick)="onSpaceMarkerClick($event)"
+      (atmosphereEntered)="onAtmosphereEntered($event)">
+    </app-globe-3d>
+  }
+
+  <!-- Ground view: MapLibre street-level map (lazy-init) -->
+  @if (viewMode() === 'ground') {
+    <div class="globe-container" #globeContainer></div>
+  }
   
   <!-- UI Overlay — fades in after loading -->
   <div class="globe-ui" [class.visible]="!isLoading()">
 
-    <!-- Globe-level hint (visible at space zoom) -->
-    @if (zoomLevel === 'globe') {
+    <!-- Space-view hint (only when in the 3D Earth view) -->
+    @if (viewMode() === 'space' && !focusedProperty()) {
       <div class="globe-hint">
-        <span class="hint-text">Click the gold marker to explore South Africa</span>
+        <span class="hint-text">Click the gold marker to descend into South Africa</span>
       </div>
     }
 
-    <!-- Country / Province level header -->
-    @if (zoomLevel !== 'globe') {
+    <!-- Back to Space button (only in ground view) -->
+    @if (viewMode() === 'ground') {
+      <button class="back-to-space" (click)="enterSpaceView()" title="Return to 3D Earth">
+        ↑ Back to Space
+      </button>
+    }
+
+    <!-- Focused property banner (from /properties "View on Globe") -->
+    @if (focusedProperty(); as fp) {
+      <div class="focused-property">
+        <div class="fp-main">
+          <span class="fp-tag">VIRTUAL VIEW</span>
+          <h3 class="fp-title">{{ fp.title }}</h3>
+          <p class="fp-location">{{ fp.location.city }}, {{ fp.location.province }}</p>
+        </div>
+        <button class="fp-close" (click)="dismissFocusedProperty()" title="Dismiss">×</button>
+      </div>
+    }
+
+    <!-- Country / Province level header (ground view only) -->
+    @if (viewMode() === 'ground' && zoomLevel !== 'globe') {
       <div class="globe-header">
         <div class="globe-title">
           <button class="back-btn" (click)="onResetView()" title="Back to Globe">←</button>
@@ -40,8 +71,8 @@
       </div>
     }
 
-    <!-- Search & Filters — visible at country+ zoom -->
-    @if (zoomLevel === 'country' || zoomLevel === 'province' || zoomLevel === 'city') {
+    <!-- Search & Filters — visible at country+ zoom (ground view only) -->
+    @if (viewMode() === 'ground' && (zoomLevel === 'country' || zoomLevel === 'province' || zoomLevel === 'city')) {
       <div class="globe-controls">
         <div class="search-box">
           <input type="text" placeholder="Search location or property..." class="search-input">
@@ -59,7 +90,8 @@
       </div>
     }
 
-    <!-- Navigation Controls — always visible -->
+    <!-- Navigation Controls — ground view only -->
+    @if (viewMode() === 'ground') {
     <div class="globe-nav">
       <button class="nav-btn" title="Zoom In" (click)="onZoomIn()">+</button>
       <button class="nav-btn" title="Zoom Out" (click)="onZoomOut()">−</button>
@@ -67,9 +99,10 @@
       <button class="nav-btn" title="Toggle Perspective" (click)="onTogglePitch()">◇</button>
       <button class="nav-btn" title="Reset Globe" (click)="onResetView()">⟲</button>
     </div>
+    }
 
-    <!-- Province Quick Nav — visible at country/province level -->
-    @if (zoomLevel === 'country' || zoomLevel === 'province') {
+    <!-- Province Quick Nav — visible at country/province level (ground view) -->
+    @if (viewMode() === 'ground' && (zoomLevel === 'country' || zoomLevel === 'province')) {
       <div class="province-nav">
         <span class="nav-label">Provinces</span>
         <div class="province-list">
@@ -86,7 +119,8 @@
       </div>
     }
 
-    <!-- Zoom level indicator -->
+    <!-- Zoom level indicator (ground view only) -->
+    @if (viewMode() === 'ground') {
     <div class="zoom-indicator">
       <div class="zoom-dot" [class.active]="zoomLevel === 'globe'"></div>
       <div class="zoom-line"></div>
@@ -96,9 +130,10 @@
       <div class="zoom-line"></div>
       <div class="zoom-dot" [class.active]="zoomLevel === 'city'"></div>
     </div>
+    }
 
     <!-- Create Listing Button (visible at province/city zoom, not drawing) -->
-    @if (!isDrawingMode && zoomLevel !== 'globe' && zoomLevel !== 'country') {
+    @if (viewMode() === 'ground' && !isDrawingMode && zoomLevel !== 'globe' && zoomLevel !== 'country') {
       <div class="create-listing-btn-wrapper">
         <button class="create-listing-btn" (click)="onStartDrawing()">
           ✎ Draw Property Boundary

@@ -26,6 +26,30 @@ export interface DrawingMeasurements {
   perimeterFormatted: string;
 }
 
+/**
+ * Country registry — extensible dataset for every market Property4D operates in.
+ * South Africa is the flagship market; additional countries are added as we expand.
+ */
+export interface CountryData {
+  code: string;               // ISO Alpha-2
+  name: string;
+  center: [number, number];   // [lng, lat]
+  zoom: number;               // zoom level for country view
+  status: 'live' | 'coming-soon';
+  accent: string;             // brand hex color for the country dot
+}
+
+export const COUNTRIES: CountryData[] = [
+  { code: 'ZA', name: 'South Africa',  center: [24.9916, -28.4793], zoom: 5.5, status: 'live',         accent: '#D4AF37' },
+  { code: 'NA', name: 'Namibia',       center: [18.4904, -22.9576], zoom: 5.5, status: 'coming-soon', accent: '#7FB3FF' },
+  { code: 'BW', name: 'Botswana',      center: [24.6849, -22.3285], zoom: 5.5, status: 'coming-soon', accent: '#7FB3FF' },
+  { code: 'MZ', name: 'Mozambique',    center: [35.5296, -18.6657], zoom: 5,   status: 'coming-soon', accent: '#7FB3FF' },
+  { code: 'KE', name: 'Kenya',         center: [37.9062, -0.0236],  zoom: 5.5, status: 'coming-soon', accent: '#7FB3FF' },
+  { code: 'AE', name: 'United Arab Emirates', center: [53.8478, 23.4241], zoom: 6, status: 'coming-soon', accent: '#7FB3FF' },
+  { code: 'GB', name: 'United Kingdom', center: [-3.4360, 55.3781], zoom: 5,   status: 'coming-soon', accent: '#7FB3FF' },
+  { code: 'US', name: 'United States', center: [-95.7129, 37.0902], zoom: 3.5, status: 'coming-soon', accent: '#7FB3FF' }
+];
+
 // South Africa province centers
 export const SA_PROVINCES: ProvinceData[] = [
   { code: 'GP', name: 'Gauteng', center: [28.0473, -26.2041], zoom: 9 },
@@ -183,64 +207,83 @@ export class GlobeService {
   private setupGlobeLayers(): void {
     if (!this.map) return;
 
-    // South Africa highlight beacon on the globe (visible at low zoom)
-    this.map.addSource('sa-point', {
+    // World-wide country markers — dots for every market Property4D operates in.
+    // Live markets use the gold accent; coming-soon markets use cool blue.
+    this.map.addSource('countries', {
       type: 'geojson',
       data: {
         type: 'FeatureCollection',
-        features: [{
+        features: COUNTRIES.map(c => ({
           type: 'Feature',
-          properties: { name: 'South Africa' },
-          geometry: { type: 'Point', coordinates: SA_CENTER }
-        }]
+          properties: {
+            code: c.code,
+            name: c.name,
+            status: c.status,
+            accent: c.accent,
+            isLive: c.status === 'live' ? 1 : 0
+          },
+          geometry: { type: 'Point', coordinates: c.center }
+        }))
       }
     });
 
-    // Pulsing glow circle
+    // Pulsing glow (live markets pulse larger)
     this.map.addLayer({
-      id: 'sa-glow',
+      id: 'country-glow',
       type: 'circle',
-      source: 'sa-point',
+      source: 'countries',
       maxzoom: 5,
       paint: {
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 1.5, 20, 4, 40, 5, 0],
-        'circle-color': '#D4AF37',
-        'circle-opacity': 0.15,
+        'circle-radius': [
+          'interpolate', ['linear'], ['zoom'],
+          1.5, ['case', ['==', ['get', 'isLive'], 1], 24, 14],
+          4,   ['case', ['==', ['get', 'isLive'], 1], 48, 26],
+          5,   0
+        ],
+        'circle-color': ['get', 'accent'],
+        'circle-opacity': ['case', ['==', ['get', 'isLive'], 1], 0.2, 0.12],
         'circle-blur': 1
       }
     });
 
     // Core dot
     this.map.addLayer({
-      id: 'sa-dot',
+      id: 'country-dot',
       type: 'circle',
-      source: 'sa-point',
+      source: 'countries',
       maxzoom: 5,
       paint: {
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 1.5, 6, 4, 12, 5, 0],
-        'circle-color': '#D4AF37',
-        'circle-opacity': 0.9,
+        'circle-radius': [
+          'interpolate', ['linear'], ['zoom'],
+          1.5, ['case', ['==', ['get', 'isLive'], 1], 7, 4],
+          4,   ['case', ['==', ['get', 'isLive'], 1], 13, 8],
+          5,   0
+        ],
+        'circle-color': ['get', 'accent'],
+        'circle-opacity': 0.95,
         'circle-stroke-width': 2,
         'circle-stroke-color': '#FFFFFF'
       }
     });
 
-    // Label on globe
+    // Country label
     this.map.addLayer({
-      id: 'sa-label',
+      id: 'country-label',
       type: 'symbol',
-      source: 'sa-point',
+      source: 'countries',
       maxzoom: 5,
       layout: {
-        'text-field': 'South Africa',
-        'text-size': ['interpolate', ['linear'], ['zoom'], 1.5, 10, 4, 16],
+        'text-field': ['get', 'name'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 1.5, 10, 4, 15],
         'text-offset': [0, 1.8],
-        'text-font': ['Open Sans Regular']
+        'text-font': ['Open Sans Regular'],
+        'text-allow-overlap': false
       },
       paint: {
-        'text-color': '#D4AF37',
+        'text-color': ['get', 'accent'],
         'text-halo-color': '#0a0e17',
-        'text-halo-width': 2
+        'text-halo-width': 2,
+        'text-opacity': ['case', ['==', ['get', 'isLive'], 1], 1, 0.7]
       }
     });
 
@@ -310,20 +353,31 @@ export class GlobeService {
   private setupInteractions(): void {
     if (!this.map) return;
 
-    // Click SA dot on globe → zoom to country
-    this.map.on('click', 'sa-dot', () => {
-      this.flyToSouthAfrica();
+    // Click any country dot → fly to that country (only live markets zoom in for now)
+    this.map.on('click', 'country-dot', (e) => {
+      if (!e.features || !e.features[0]) return;
+      const props = e.features[0].properties;
+      if (!props) return;
+      const country = COUNTRIES.find(c => c.code === props['code']);
+      if (!country) return;
+      if (country.status === 'live') {
+        this.flyToCountry(country.code);
+      } else {
+        // Coming-soon: gentle nudge toward the region so user sees it
+        this.map!.flyTo({
+          center: country.center,
+          zoom: Math.max(3, country.zoom - 2),
+          duration: 1800,
+          essential: true
+        });
+      }
     });
 
-    this.map.on('click', 'sa-glow', () => {
-      this.flyToSouthAfrica();
-    });
-
-    // Hover on SA dot
-    this.map.on('mouseenter', 'sa-dot', () => {
+    // Hover on country dot
+    this.map.on('mouseenter', 'country-dot', () => {
       if (this.map) this.map.getCanvas().style.cursor = 'pointer';
     });
-    this.map.on('mouseleave', 'sa-dot', () => {
+    this.map.on('mouseleave', 'country-dot', () => {
       if (this.map) this.map.getCanvas().style.cursor = '';
     });
 
@@ -376,7 +430,7 @@ export class GlobeService {
       if (!this.isDrawingMode()) return;
       // Don't add vertex if clicking on an existing interactive layer
       const features = this.map!.queryRenderedFeatures(e.point, {
-        layers: ['sa-dot', 'sa-glow', 'sa-provinces-fill', 'property-dot']
+        layers: ['country-dot', 'country-glow', 'sa-provinces-fill', 'property-dot']
       });
       if (features && features.length > 0) return;
 
@@ -609,6 +663,57 @@ export class GlobeService {
         essential: true
       });
     }
+  }
+
+  /** Fly to any registered country by ISO code. */
+  flyToCountry(countryCode: string): void {
+    const country = COUNTRIES.find(c => c.code === countryCode);
+    if (!country || !this.map) return;
+    this.map.flyTo({
+      center: country.center,
+      zoom: country.zoom,
+      pitch: 35,
+      bearing: 0,
+      duration: 3000,
+      essential: true
+    });
+  }
+
+  /**
+   * Cinematic two-stage fly-in to a specific property for the "virtual view"
+   * experience launched from the properties list.
+   * Stage 1: swing past the country, Stage 2: drop into the property at street level.
+   */
+  focusOnProperty(lng: number, lat: number): void {
+    if (!this.map) return;
+
+    // Stage 1 – country-level swoop
+    this.map.flyTo({
+      center: [lng, lat],
+      zoom: 5,
+      pitch: 20,
+      bearing: 0,
+      duration: 1400,
+      essential: true
+    });
+
+    // Stage 2 – drop in to property level
+    window.setTimeout(() => {
+      if (!this.map) return;
+      this.map.flyTo({
+        center: [lng, lat],
+        zoom: 16,
+        pitch: 65,
+        bearing: -25,
+        duration: 2200,
+        essential: true
+      });
+    }, 1500);
+  }
+
+  /** Exposed to templates/components so they can wait before requesting focus. */
+  isMapReady(): boolean {
+    return this.isLoaded();
   }
 
   resetView(): void {

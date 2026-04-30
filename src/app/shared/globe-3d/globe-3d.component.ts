@@ -1,0 +1,589 @@
+import {
+  AfterViewInit,
+  Component,
+  ElementRef,
+  EventEmitter,
+  HostListener,
+  Input,
+  OnDestroy,
+  Output,
+  ViewChild
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+
+export interface Globe3dMarker {
+  id: string;
+  lat: number;
+  lng: number;
+  label?: string;
+  color?: number;   // hex 0xRRGGBB
+  /** Extra payload passed back on click (any domain data) */
+  data?: unknown;
+}
+
+/**
+ * Custom Three.js 3D Earth — Property4D's own globe.
+ *
+ * Renders:
+ *  - Textured Earth sphere (day map + optional normal / specular / clouds)
+ *  - Atmospheric fresnel glow shader
+ *  - Directional sun + ambient fill lighting
+ *  - Auto-rotation until user interacts
+ *  - OrbitControls: drag to spin, wheel to zoom
+ *  - Glowing lat/lng markers (country pin + property pins)
+ *
+ * Textures are expected at /assets/earth/. If they're missing, the globe
+ * falls back to a procedural blue sphere so the UI still works.
+ */
+@Component({
+  selector: 'app-globe-3d',
+  standalone: true,
+  imports: [CommonModule],
+  template: `
+    <div class="globe-3d-host" #host>
+      <canvas #canvas class="globe-canvas"></canvas>
+      <div class="globe-3d-vignette"></div>
+    </div>
+  `,
+  styles: [`
+    :host {
+      display: block;
+      width: 100%;
+      height: 100%;
+      position: relative;
+      background: radial-gradient(ellipse at center, #0a0e17 0%, #04060a 70%, #000 100%);
+    }
+    .globe-3d-host {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+    .globe-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    .globe-canvas:active { cursor: grabbing; }
+    .globe-3d-vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(ellipse at center, transparent 60%, rgba(0, 0, 0, 0.5) 100%);
+    }
+  `]
+})
+export class Globe3dComponent implements AfterViewInit, OnDestroy {
+  @ViewChild('host', { static: true })   hostRef!: ElementRef<HTMLDivElement>;
+  @ViewChild('canvas', { static: true }) canvasRef!: ElementRef<HTMLCanvasElement>;
+
+  /** Markers to render on the sphere. Hot — setter re-syncs the scene. */
+  @Input()
+  set markers(value: Globe3dMarker[]) {
+    this._markers = value ?? [];
+    if (this.isInitialized) this.rebuildMarkers();
+  }
+  get markers(): Globe3dMarker[] { return this._markers; }
+  private _markers: Globe3dMarker[] = [];
+
+  @Input() autoRotate = true;
+  @Input() autoRotateSpeed = 0.15; // radians per second
+
+  /** Emits a marker's id when the user clicks its pin on the sphere. */
+  @Output() markerClick = new EventEmitter<Globe3dMarker>();
+
+  /**
+   * Fires once when the user zooms in close enough to "enter the atmosphere".
+   * The parent can then transition to street-level (MapLibre) at these coords.
+   * Payload is the lat/lng the camera is pointed at.
+   */
+  @Output() atmosphereEntered = new EventEmitter<{ lat: number; lng: number }>();
+
+  /** Distance at which atmosphereEntered fires (camera-from-origin, radius=1 units). */
+  @Input() atmosphereEntryDistance = 1.18;
+
+  // --- Three.js primitives ---
+  private scene!: THREE.Scene;
+  private camera!: THREE.PerspectiveCamera;
+  private renderer!: THREE.WebGLRenderer;
+  private controls!: OrbitControls;
+
+  private earth!: THREE.Mesh;
+  private clouds?: THREE.Mesh;
+  private cloudsMat?: THREE.MeshPhongMaterial;
+  private atmosphere?: THREE.Mesh;
+
+  private markerGroup = new THREE.Group();
+  private markerMeshes: { mesh: THREE.Mesh; marker: Globe3dMarker }[] = [];
+
+  private raycaster = new THREE.Raycaster();
+  private pointer = new THREE.Vector2();
+
+  private animationId = 0;
+  private lastTimeMs = 0;
+  private isInitialized = false;
+  private userInteracting = false;
+  private atmosphereEntryFired = false;
+
+  private static readonly EARTH_RADIUS = 1;
+
+  ngAfterViewInit(): void {
+    this.initScene();
+    this.loadEarthTextures();
+    this.initLighting();
+    this.initAtmosphere();
+    this.initStarfield();
+    this.initControls();
+    this.scene.add(this.markerGroup);
+    this.rebuildMarkers();
+    this.isInitialized = true;
+    this.startRenderLoop();
+  }
+
+  ngOnDestroy(): void {
+    cancelAnimationFrame(this.animationId);
+    this.renderer?.dispose();
+    this.controls?.dispose();
+    this.scene?.traverse(obj => {
+      if ((obj as THREE.Mesh).geometry) (obj as THREE.Mesh).geometry.dispose();
+      const mat = (obj as THREE.Mesh).material;
+      if (mat) {
+        if (Array.isArray(mat)) mat.forEach(m => m.dispose());
+        else (mat as THREE.Material).dispose();
+      }
+    });
+  }
+
+  // ==================== SETUP ====================
+
+  private initScene(): void {
+    const { clientWidth: w, clientHeight: h } = this.hostRef.nativeElement;
+
+    this.scene = new THREE.Scene();
+
+    this.camera = new THREE.PerspectiveCamera(45, w / h, 0.01, 1000);
+    this.camera.position.set(0, 0.4, 3.2);
+
+    this.renderer = new THREE.WebGLRenderer({
+      canvas: this.canvasRef.nativeElement,
+      antialias: true,
+      alpha: true
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setSize(w, h, false);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.0;
+  }
+
+  private loadEarthTextures(): void {
+    // Procedural placeholder material — used while textures load or if missing
+    const placeholderMaterial = new THREE.MeshPhongMaterial({
+      color: 0x1b4a7a,
+      emissive: 0x0a1420,
+      specular: 0x334466,
+      shininess: 12
+    });
+
+    const geometry = new THREE.SphereGeometry(Globe3dComponent.EARTH_RADIUS, 96, 96);
+    this.earth = new THREE.Mesh(geometry, placeholderMaterial);
+    this.earth.rotation.y = -Math.PI / 2; // roughly face Africa
+    this.scene.add(this.earth);
+
+    const loader = new THREE.TextureLoader();
+
+    // Day map — try user's filenames first, then the canonical names
+    const dayMapCandidates = [
+      '/assets/earth/earth4k.jpg',
+      '/assets/earth/earth_day.jpg',
+      '/assets/earth/earth.png'
+    ];
+    this.loadFirstAvailable(
+      loader,
+      dayMapCandidates,
+      (tex, url) => {
+        // eslint-disable-next-line no-console
+        console.info('[Globe3d] Loaded earth texture:', url);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+        const mat = new THREE.MeshPhongMaterial({
+          map: tex,
+          specular: new THREE.Color(0x223344),
+          shininess: 22
+        });
+        this.tryApplyOptionalMap(loader, '/assets/earth/earth_normal.jpg', (t) => mat.normalMap = t);
+        this.tryApplyOptionalMap(loader, '/assets/earth/earth_specular.jpg', (t) => mat.specularMap = t);
+        this.earth.material = mat;
+      },
+      () => {
+        console.warn(
+          '[Globe3d] No earth texture found at any of:',
+          dayMapCandidates,
+          '— showing procedural blue sphere. Check src/assets/earth/ and restart ng serve.'
+        );
+      }
+    );
+
+    // Cloud layer (slightly larger sphere, transparent)
+    loader.load(
+      '/assets/earth/earth_clouds.jpg',
+      (tex) => {
+        const cloudGeo = new THREE.SphereGeometry(Globe3dComponent.EARTH_RADIUS * 1.01, 96, 96);
+        this.cloudsMat = new THREE.MeshPhongMaterial({
+          map: tex,
+          transparent: true,
+          opacity: 0.35, // base opacity — ramps up as camera approaches surface
+          depthWrite: false
+        });
+        this.clouds = new THREE.Mesh(cloudGeo, this.cloudsMat);
+        this.scene.add(this.clouds);
+      }
+    );
+  }
+
+  private tryApplyOptionalMap(
+    loader: THREE.TextureLoader,
+    url: string,
+    apply: (tex: THREE.Texture) => void
+  ): void {
+    loader.load(url, (tex) => {
+      apply(tex);
+      (this.earth.material as THREE.MeshPhongMaterial).needsUpdate = true;
+    }, undefined, () => { /* optional, ignore */ });
+  }
+
+  /** Walk a list of candidate URLs and use the first one that loads successfully. */
+  private loadFirstAvailable(
+    loader: THREE.TextureLoader,
+    urls: string[],
+    onSuccess: (tex: THREE.Texture, url: string) => void,
+    onAllFailed?: () => void
+  ): void {
+    const tryNext = (idx: number) => {
+      if (idx >= urls.length) {
+        onAllFailed?.();
+        return;
+      }
+      loader.load(
+        urls[idx],
+        (tex) => onSuccess(tex, urls[idx]),
+        undefined,
+        () => tryNext(idx + 1)
+      );
+    };
+    tryNext(0);
+  }
+
+  private initLighting(): void {
+    // Sun — directional light acts as our sun
+    const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+    sun.position.set(5, 2, 5);
+    this.scene.add(sun);
+
+    // Rim light — from behind/below, catches the Earth's edge toward the camera
+    // for that classic "planet-in-space" silhouette highlight.
+    const rim = new THREE.DirectionalLight(0x7fb3ff, 1.1);
+    rim.position.set(-4, -1, -3);
+    this.scene.add(rim);
+
+    // Subtle top rim for a cinematic kicker
+    const topRim = new THREE.DirectionalLight(0xffe8c2, 0.35);
+    topRim.position.set(0, 5, -2);
+    this.scene.add(topRim);
+
+    // Soft fill so the night side isn't pitch black
+    const fill = new THREE.AmbientLight(0x4477aa, 0.2);
+    this.scene.add(fill);
+  }
+
+  private initAtmosphere(): void {
+    // Fresnel-style atmosphere via a slightly larger sphere rendered back-faces only
+    const atmGeo = new THREE.SphereGeometry(Globe3dComponent.EARTH_RADIUS * 1.12, 96, 96);
+    const atmMat = new THREE.ShaderMaterial({
+      vertexShader: `
+        varying vec3 vNormal;
+        void main() {
+          vNormal = normalize(normalMatrix * normal);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vNormal;
+        void main() {
+          float intensity = pow(0.65 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 2.0);
+          gl_FragColor = vec4(0.35, 0.65, 1.0, 1.0) * intensity;
+        }
+      `,
+      blending: THREE.AdditiveBlending,
+      side: THREE.BackSide,
+      transparent: true,
+      depthWrite: false
+    });
+    this.atmosphere = new THREE.Mesh(atmGeo, atmMat);
+    this.scene.add(this.atmosphere);
+  }
+
+  private initStarfield(): void {
+    // Two layered starfields for parallax depth
+    this.scene.add(this.buildStarLayer(4000, 30, 0.045, 0.9));   // distant/small
+    this.scene.add(this.buildStarLayer(1500, 50, 0.09,  0.95));  // further/larger
+    this.scene.add(this.buildStarLayer(300,  22, 0.14,  1.0));   // bright foreground stars
+  }
+
+  private buildStarLayer(count: number, radius: number, baseSize: number, baseOpacity: number): THREE.Points {
+    const positions = new Float32Array(count * 3);
+    const colors    = new Float32Array(count * 3);
+    const sizes     = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      // Uniform point on sphere
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      positions[i * 3]     = radius * Math.sin(phi) * Math.cos(theta);
+      positions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+      positions[i * 3 + 2] = radius * Math.cos(phi);
+
+      // Vary colour slightly (cool white → warm white → pale blue)
+      const warmth = Math.random();
+      const r = 0.9 + 0.1 * warmth;
+      const g = 0.92 + 0.08 * warmth;
+      const b = 1.0 - 0.08 * warmth;
+      colors[i * 3]     = r;
+      colors[i * 3 + 1] = g;
+      colors[i * 3 + 2] = b;
+
+      sizes[i] = baseSize * (0.4 + Math.random() * 1.2);
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('color',    new THREE.BufferAttribute(colors, 3));
+
+    const mat = new THREE.PointsMaterial({
+      size: baseSize,
+      sizeAttenuation: true,
+      transparent: true,
+      opacity: baseOpacity,
+      vertexColors: true,
+      depthWrite: false
+    });
+
+    return new THREE.Points(geo, mat);
+  }
+
+  private initControls(): void {
+    this.controls = new OrbitControls(this.camera, this.canvasRef.nativeElement);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.08;
+    // Allow the camera almost onto the surface so atmosphere entry can fire
+    this.controls.minDistance = 1.08;
+    this.controls.maxDistance = 8;
+    this.controls.enablePan = false;
+    this.controls.rotateSpeed = 0.6;
+    this.controls.zoomSpeed = 0.8;
+
+    this.controls.addEventListener('start', () => { this.userInteracting = true; });
+    this.controls.addEventListener('end',   () => { this.userInteracting = false; });
+  }
+
+  // ==================== MARKERS ====================
+
+  private rebuildMarkers(): void {
+    // Remove existing
+    this.markerMeshes.forEach(({ mesh }) => {
+      this.markerGroup.remove(mesh);
+      mesh.geometry.dispose();
+      (mesh.material as THREE.Material).dispose();
+    });
+    this.markerMeshes = [];
+
+    // Add new
+    for (const m of this._markers) {
+      const color = m.color ?? 0xd4af37;
+      const mesh = this.buildMarkerMesh(color);
+      const pos = this.latLngToVector3(m.lat, m.lng, Globe3dComponent.EARTH_RADIUS * 1.015);
+      mesh.position.copy(pos);
+      mesh.lookAt(0, 0, 0);
+      mesh.rotateX(Math.PI / 2);
+      (mesh as any).userData = { markerId: m.id };
+      this.markerGroup.add(mesh);
+      this.markerMeshes.push({ mesh, marker: m });
+    }
+  }
+
+  private buildMarkerMesh(color: number): THREE.Mesh {
+    // Small glowing dot + outer glow using two sprites would also work;
+    // sticking to a tiny cone + halo for a unique look.
+    const group = new THREE.Group() as unknown as THREE.Mesh;
+
+    const dotGeo  = new THREE.SphereGeometry(0.012, 16, 16);
+    const dotMat  = new THREE.MeshBasicMaterial({ color });
+    const dot     = new THREE.Mesh(dotGeo, dotMat);
+
+    const haloGeo = new THREE.SphereGeometry(0.03, 24, 24);
+    const haloMat = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false
+    });
+    const halo = new THREE.Mesh(haloGeo, haloMat);
+
+    // Parent "mesh" is actually a group; we cast because Three allows it for
+    // scene-graph children even though typings expect Mesh.
+    (group as unknown as THREE.Object3D).add(dot);
+    (group as unknown as THREE.Object3D).add(halo);
+    // Expose a geometry/material pair so dispose loop works
+    (group as any).geometry = dotGeo;
+    (group as any).material = dotMat;
+    return group;
+  }
+
+  private latLngToVector3(lat: number, lng: number, radius: number): THREE.Vector3 {
+    const phi   = (90 - lat) * (Math.PI / 180);
+    const theta = (lng + 180) * (Math.PI / 180);
+    const x = -radius * Math.sin(phi) * Math.cos(theta);
+    const z =  radius * Math.sin(phi) * Math.sin(theta);
+    const y =  radius * Math.cos(phi);
+    return new THREE.Vector3(x, y, z);
+  }
+
+  // ==================== INTERACTION ====================
+
+  @HostListener('click', ['$event'])
+  onCanvasClick(event: MouseEvent): void {
+    if (!this.isInitialized) return;
+    const rect = this.canvasRef.nativeElement.getBoundingClientRect();
+    this.pointer.x =  ((event.clientX - rect.left) / rect.width)  * 2 - 1;
+    this.pointer.y = -((event.clientY - rect.top)  / rect.height) * 2 + 1;
+
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const meshes = this.markerMeshes.map(m => m.mesh);
+    const intersects = this.raycaster.intersectObjects(meshes, true);
+    if (intersects.length === 0) return;
+
+    // Walk up to the marker parent group
+    let obj: THREE.Object3D | null = intersects[0].object;
+    while (obj && !(obj as any).userData?.markerId) obj = obj.parent;
+    if (!obj) return;
+
+    const markerId = (obj as any).userData.markerId as string;
+    const hit = this.markerMeshes.find(m => m.marker.id === markerId);
+    if (hit) this.markerClick.emit(hit.marker);
+  }
+
+  @HostListener('window:resize')
+  onResize(): void {
+    if (!this.isInitialized) return;
+    const { clientWidth: w, clientHeight: h } = this.hostRef.nativeElement;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h, false);
+  }
+
+  // ==================== RENDER LOOP ====================
+
+  private startRenderLoop(): void {
+    const tick = (timeMs: number) => {
+      const dt = this.lastTimeMs ? (timeMs - this.lastTimeMs) / 1000 : 0;
+      this.lastTimeMs = timeMs;
+
+      // Auto-rotate when user isn't interacting
+      if (this.autoRotate && !this.userInteracting && this.earth) {
+        this.earth.rotation.y += this.autoRotateSpeed * dt;
+        if (this.clouds) this.clouds.rotation.y += this.autoRotateSpeed * 1.15 * dt;
+        // Rotate markers along with the earth so they stay pinned to geography
+        this.markerGroup.rotation.y = this.earth.rotation.y;
+      }
+
+      // Distance-driven effects — clouds densify + atmosphere entry event
+      const camDist = this.camera.position.length();
+      this.updateCloudDensity(camDist);
+      this.maybeFireAtmosphereEntry(camDist);
+
+      this.controls.update();
+      this.renderer.render(this.scene, this.camera);
+      this.animationId = requestAnimationFrame(tick);
+    };
+    this.animationId = requestAnimationFrame(tick);
+  }
+
+  /** Cloud opacity ramps from 0.35 (far) → 0.9 (near), simulating diving into weather. */
+  private updateCloudDensity(camDist: number): void {
+    if (!this.cloudsMat) return;
+    const far = 3.2;
+    const near = 1.15;
+    const t = THREE.MathUtils.clamp((far - camDist) / (far - near), 0, 1);
+    this.cloudsMat.opacity = 0.35 + t * 0.55;
+  }
+
+  /** Fire exactly once per entry when camera dives below the threshold. */
+  private maybeFireAtmosphereEntry(camDist: number): void {
+    if (this.atmosphereEntryFired) return;
+    if (camDist > this.atmosphereEntryDistance) return;
+
+    const latLng = this.getFocusedLatLng();
+    if (!latLng) return;
+
+    this.atmosphereEntryFired = true;
+    this.atmosphereEntered.emit(latLng);
+  }
+
+  /** Arm the detector again after the parent has returned to space view. */
+  resetAtmosphereEntry(): void {
+    this.atmosphereEntryFired = false;
+  }
+
+  /**
+   * Convert the world point currently under the camera back to lat/lng,
+   * accounting for the earth's current rotation around Y.
+   * This is the inverse of `latLngToVector3`.
+   */
+  private getFocusedLatLng(): { lat: number; lng: number } | null {
+    if (!this.earth) return null;
+    // Camera looks at origin; the surface point closest to the camera is
+    // camera.position.normalize() * radius.
+    const worldPoint = this.camera.position.clone().normalize()
+      .multiplyScalar(Globe3dComponent.EARTH_RADIUS);
+
+    // Undo the earth's current rotation around Y to get the model-space point
+    const earthYaw = this.earth.rotation.y;
+    const cos = Math.cos(-earthYaw);
+    const sin = Math.sin(-earthYaw);
+    const lx =  worldPoint.x * cos + worldPoint.z * sin;
+    const ly =  worldPoint.y;
+    const lz = -worldPoint.x * sin + worldPoint.z * cos;
+
+    const r = Globe3dComponent.EARTH_RADIUS;
+    const lat = 90 - (Math.acos(THREE.MathUtils.clamp(ly / r, -1, 1)) * 180 / Math.PI);
+    const theta = Math.atan2(lz, -lx); // radians
+    let lng = theta * 180 / Math.PI - 180;
+    if (lng < -180) lng += 360;
+    if (lng > 180)  lng -= 360;
+    return { lat, lng };
+  }
+
+  // ==================== PUBLIC API ====================
+
+  /**
+   * Smoothly rotate+zoom the camera so the given lat/lng faces the camera.
+   * Used by the 'View on Globe' virtual-view flow.
+   */
+  focusOn(lat: number, lng: number, targetDistance = 1.8): void {
+    const target = this.latLngToVector3(lat, lng, targetDistance);
+    // Small easing using raf
+    const start = this.camera.position.clone();
+    const end = target;
+    const duration = 1600;
+    const t0 = performance.now();
+    const step = () => {
+      const t = Math.min(1, (performance.now() - t0) / duration);
+      const ease = 1 - Math.pow(1 - t, 3);
+      this.camera.position.lerpVectors(start, end, ease);
+      this.camera.lookAt(0, 0, 0);
+      if (t < 1) requestAnimationFrame(step);
+    };
+    step();
+  }
+}

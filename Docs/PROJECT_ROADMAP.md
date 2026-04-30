@@ -1,14 +1,63 @@
 # Property4D — Project Roadmap & Objectives
 
-> **Last Updated:** April 28, 2026  
+> **Last Updated:** April 29, 2026  
 > **Status:** In Development  
-> **Vision:** A revolutionary 3D real estate platform where properties exist on an interactive Earth globe with 3D building models, live walkthroughs, and neighborhood intelligence.
+> **Vision:** A worldwide, living digital Earth where real estate is the anchor — and weather systems, satellite constellations, and geospatial intelligence orbit around it.
 
 ---
 
 ## 🎯 Core Vision
 
-Property4D transforms real estate browsing from flat listings into an immersive 3D experience. Users explore properties on a photorealistic Earth globe, zoom into neighborhoods with polygon boundaries (provinces, districts, suburbs), view 3D-rendered buildings, and take live virtual walkthroughs—all while accessing real-time stats about the property and its surroundings.
+Property4D is building a **Google-Earth-style round globe** where every market we operate in shows up as a dot on the planet. Real estate is the core product — everything else (weather, satellite feeds, neighborhood intelligence) is a layer on top of the same Earth.
+
+Users explore properties on a photorealistic globe, zoom into countries → provinces → cities → individual listings, and can jump from any listing in the `/properties` page directly into a cinematic **virtual view** on the globe. South Africa is the flagship market, with additional countries already registered and visible as "coming soon" dots.
+
+### Guiding principles
+
+1. **Real estate is the core** — every feature ties back to property discovery and investment.
+2. **The globe is the home** — all views of the world go through the same round Earth projection (MapLibre globe). No flat fallback, no 2D list-only browsing.
+3. **Every listing is a globe node** — listing cards expose a *View on Globe* action that cinematic-flies the camera to the property, pitched and framed for a virtual visit.
+4. **Extensible layers** — the globe is architected so new data layers (weather, Starlink / satellite tracks, climate, crime, transit) can bolt on without disturbing the real-estate core.
+5. **Worldwide, staged rollout** — countries live on a single `COUNTRIES` registry. Status flags (`live` / `coming-soon`) drive the visual treatment so we can expand markets without code rewrites.
+
+---
+
+## 🌍 Worldwide Market Model
+
+The globe is driven by a single source of truth in `src/app/core/services/globe.service.ts`:
+
+```ts
+export const COUNTRIES: CountryData[] = [
+  { code: 'ZA', name: 'South Africa',  ...  status: 'live' },
+  { code: 'NA', name: 'Namibia',       ...  status: 'coming-soon' },
+  { code: 'BW', name: 'Botswana',      ...  status: 'coming-soon' },
+  // ... Mozambique, Kenya, UAE, UK, US
+];
+```
+
+Each country renders as:
+- **Gold pulsing dot + label** when `status: 'live'` (currently ZA)
+- **Cool-blue dot + muted label** when `status: 'coming-soon'` (teaser for expansion)
+
+Clicking a live dot triggers a `flyToCountry()` cinematic. Clicking a coming-soon dot gives a gentle regional zoom so users can see what's on the roadmap.
+
+Adding a new market is a **one-line change** in the `COUNTRIES` array plus (optionally) a province/region GeoJSON file for detailed zoom.
+
+---
+
+## 🛰️ Future Orbital Layers (Beyond Real Estate)
+
+Real estate is the core, but the globe is built to host other Earth-scale data streams as opt-in layers:
+
+| Layer                | Status   | Purpose |
+|----------------------|----------|---------|
+| 🌤 **Weather systems** | Planned | Live cloud cover, storm paths, temperature heatmaps overlaid on properties (climate-aware investment). |
+| 🛰 **Satellite tracks** | Planned | Starlink constellation + earth-observation satellite positions, visible from globe zoom. |
+| 🌱 **Climate risk**    | Planned | Flood / wildfire / drought risk shaded on property polygons. |
+| 🛣 **Transit & infra** | Planned | Road networks, Gautrain, airports — proximity influences listing value. |
+| 🔒 **Safety layer**    | Planned | Crime heatmaps for the listing's suburb. |
+
+These are purposely kept on a roadmap — **real estate is the ship, everything else is cargo.**
 
 ---
 
@@ -39,7 +88,12 @@ Property4D transforms real estate browsing from flat listings into an immersive 
   - [x] CARTO dark raster tiles + sky atmosphere
   - [x] Free-roam navigation (no bounds restriction)
   - [x] Smooth flyTo animations between zoom levels
-- [x] **South Africa Polygons**
+- [x] **Worldwide Country Dots** (NEW — driven by `COUNTRIES` registry)
+  - [x] Gold pulsing dots for live markets (ZA)
+  - [x] Blue dots for coming-soon markets (NA, BW, MZ, KE, AE, GB, US)
+  - [x] Labels color-matched to each market's status
+  - [x] Click live dot → cinematic fly-in; click coming-soon → regional preview
+- [x] **South Africa Provinces** (live flagship market)
   - [x] Province boundaries (9 provinces) from accurate GeoJSON
   - [x] Gold border + fill with hover effects
   - [x] Province labels at country zoom
@@ -49,6 +103,10 @@ Property4D transforms real estate browsing from flat listings into an immersive 
   - [x] Price labels at closer zoom (R2.1M format)
   - [x] 28 properties across all 9 SA provinces
   - [x] Click to zoom to property location
+- [x] **Virtual View entry point** — `/globe?focus=<propertyId>`
+  - [x] Reads query param in `GlobeComponent.handleFocusQueryParam`
+  - [x] Two-stage fly: country swoop (zoom 5) → street-level drop (zoom 16, pitched 65°)
+  - [x] Focused-property glass banner pinned to top-center while viewing
 - [ ] **3D Building Models** (Future Phase)
   - [ ] Auto-generated from photos (AI pipeline)
   - [ ] LOD (Level of Detail) system for performance
@@ -71,13 +129,19 @@ Property4D transforms real estate browsing from flat listings into an immersive 
   - [ ] Population density
 
 #### 1.3 Properties List `/properties`
-**Status:** ✅ Basic structure complete  
+**Status:** ✅ Redesigned — globe-linked  
 **Objectives:**
-- [x] Grid/list view of properties
-- [x] Property cards with images
-- [ ] Advanced filtering system
+- [x] Modern card grid with image, type/status badges, feature chips
+- [x] Hero stats strip (total listings, markets, average price)
+- [x] Live search (title / city / province / country)
+- [x] Type filter chips (All, Residential, Luxury, Commercial, Land)
+- [x] Filtered result count + empty/no-match states
+- [x] **"View on Globe"** CTA on every card — navigates to `/globe?focus=<id>` and triggers a cinematic two-stage fly-in (country swoop → street-level drop)
+- [x] Card → `/properties/:id` details link
 - [ ] Sort options (price, date, popularity)
-- [ ] Map view toggle (2D map alternative)
+- [ ] Saved searches / favorites
+- [ ] Price range slider
+- [ ] Map view toggle (alternative to grid)
 - [ ] Save to watchlist functionality
 - [ ] Compare properties feature
 - [ ] Pagination/infinite scroll
