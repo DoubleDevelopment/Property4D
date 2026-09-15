@@ -119,15 +119,19 @@ export class GlobeService {
           pitch: 0,
           bearing: 0,
           projection: { type: 'globe' },
+          maxPitch: 80,
           attributionControl: false
         };
         this.map = new maplibregl.Map(mapOptions);
+        // OSM / OpenMapTiles / CARTO all require attribution; compact keeps it out of the way.
+        this.map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
 
         // Remove all bounds — free roam like Civilization
-        this.map.setMaxZoom(18);
+        this.map.setMaxZoom(19);
         this.map.setMinZoom(1.5);
 
         this.map.on('load', () => {
+          this.setupBuildings();
           this.setupGlobeLayers();
           this.setupInteractions();
           this.setupZoomTracking();
@@ -157,7 +161,17 @@ export class GlobeService {
         'horizon-fog-blend': 0.5,
         'fog-ground-blend': 0.8
       } as any,
+      // Warm low sun so extruded buildings read as solid forms instead of flat slabs.
+      light: { anchor: 'viewport', color: '#f4e4bc', intensity: 0.45, position: [1.4, 120, 55] },
       sources: {
+        // OpenMapTiles-schema vector tiles (no API key). Only the building layer is
+        // drawn from it; the CARTO raster stays as the base so the from-space look
+        // is unchanged.
+        openfreemap: {
+          type: 'vector',
+          url: 'https://tiles.openfreemap.org/planet',
+          attribution: '© OpenMapTiles © OpenStreetMap contributors'
+        },
         'carto-dark': {
           type: 'raster',
           tiles: [
@@ -189,7 +203,12 @@ export class GlobeService {
           source: 'carto-dark',
           minzoom: 0,
           maxzoom: 19,
-          paint: { 'raster-opacity': 0.85, 'raster-brightness-max': 0.7 }
+          // CARTO's free tiles watermark "API KEY REQUIRED" at street zoom, so the
+          // raster hands over to the vector basemap between z12.5 and z14.
+          paint: {
+            'raster-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0.85, 14, 0],
+            'raster-brightness-max': 0.7
+          }
         },
         {
           id: 'carto-labels-tiles',
@@ -202,6 +221,124 @@ export class GlobeService {
       ],
       glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf'
     };
+  }
+
+  /**
+   * 3D buildings from OpenStreetMap, visible from street-ish zoom. Heights come
+   * from OSM where mapped; unmapped buildings get a modest default so a
+   * neighbourhood still reads as a neighbourhood rather than a few lone towers.
+   * Colour ramps with height so tall stock picks up the gold accent.
+   */
+  private setupBuildings(): void {
+    if (!this.map) return;
+
+    // Street-level vector basemap. Takes over from the CARTO raster (which fades
+    // out by z14) so close-ups stay key-free and match the building palette.
+    const streetLayers: maplibregl.LayerSpecification[] = [
+      {
+        id: 'ofm-landuse',
+        type: 'fill',
+        source: 'openfreemap',
+        'source-layer': 'landuse',
+        minzoom: 12,
+        paint: { 'fill-color': '#0f1219', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0, 14, 0.6] }
+      },
+      {
+        id: 'ofm-park',
+        type: 'fill',
+        source: 'openfreemap',
+        'source-layer': 'park',
+        minzoom: 12,
+        paint: { 'fill-color': '#12201a', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0, 14, 0.7] }
+      },
+      {
+        id: 'ofm-water',
+        type: 'fill',
+        source: 'openfreemap',
+        'source-layer': 'water',
+        minzoom: 12,
+        paint: { 'fill-color': '#0d1523', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0, 14, 1] }
+      },
+      {
+        id: 'ofm-roads-minor',
+        type: 'line',
+        source: 'openfreemap',
+        'source-layer': 'transportation',
+        minzoom: 13,
+        filter: ['all', ['!in', 'class', 'motorway', 'trunk', 'primary', 'rail', 'transit', 'path'], ['!has', 'brunnel']],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#2a2a30',
+          'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 13, 0.6, 16, 3, 19, 10],
+          'line-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0, 14, 1]
+        }
+      },
+      {
+        id: 'ofm-roads-major',
+        type: 'line',
+        source: 'openfreemap',
+        'source-layer': 'transportation',
+        minzoom: 12,
+        filter: ['in', 'class', 'motorway', 'trunk', 'primary'],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#4a3f22',
+          'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 12, 1, 16, 5, 19, 16],
+          'line-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0, 14, 1]
+        }
+      },
+      {
+        id: 'ofm-road-names',
+        type: 'symbol',
+        source: 'openfreemap',
+        'source-layer': 'transportation_name',
+        minzoom: 15,
+        layout: {
+          'symbol-placement': 'line',
+          'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']],
+          'text-font': ['Open Sans Regular'],
+          'text-size': 11,
+          'text-letter-spacing': 0.05
+        },
+        paint: { 'text-color': '#9a8b64', 'text-halo-color': '#080c14', 'text-halo-width': 1.2 }
+      }
+    ];
+    for (const layer of streetLayers) this.map.addLayer(layer);
+
+    this.map.addLayer({
+      id: 'osm-buildings-3d',
+      type: 'fill-extrusion',
+      source: 'openfreemap',
+      'source-layer': 'building',
+      minzoom: 13,
+      paint: {
+        'fill-extrusion-color': [
+          'interpolate', ['linear'],
+          ['coalesce', ['get', 'render_height'], 10],
+          0, '#2b2618',
+          20, '#4a3f22',
+          60, '#8a7332',
+          150, '#c9a54a'
+        ],
+        'fill-extrusion-height': [
+          'interpolate', ['linear'], ['zoom'],
+          13, 0,
+          14.5, ['coalesce', ['get', 'render_height'], 10]
+        ],
+        'fill-extrusion-base': [
+          'interpolate', ['linear'], ['zoom'],
+          13, 0,
+          14.5, ['coalesce', ['get', 'render_min_height'], 0]
+        ],
+        'fill-extrusion-opacity': 0.9,
+        'fill-extrusion-vertical-gradient': true
+      }
+    });
+  }
+
+  setBuildingsVisible(visible: boolean): void {
+    if (!this.map?.getLayer('osm-buildings-3d')) return;
+    this.map.setLayoutProperty('osm-buildings-3d', 'visibility', visible ? 'visible' : 'none');
   }
 
   private setupGlobeLayers(): void {
