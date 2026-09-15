@@ -1,6 +1,6 @@
 # Property4D — Project Roadmap & Objectives
 
-> **Last Updated:** April 29, 2026  
+> **Last Updated:** September 15, 2026  
 > **Status:** In Development  
 > **Vision:** A worldwide, living digital Earth where real estate is the anchor — and weather systems, satellite constellations, and geospatial intelligence orbit around it.
 
@@ -60,6 +60,20 @@ Real estate is the core, but the globe is built to host other Earth-scale data s
 These are purposely kept on a roadmap — **real estate is the ship, everything else is cargo.**
 
 ---
+
+## ✅ September 2026 update
+
+Shipped since the April roadmap (all local-first until the API exists):
+
+- **Globe**: real 3D buildings (OpenFreeMap vector tiles, `fill-extrusion`, height-ramped gold) and a key-free dark vector basemap at street zoom — the CARTO raster watermark is gone.
+- **Landing**: the Three.js planet is the hero with live market + listing pins; stats are computed from real data, not invented.
+- **Feasibility Calculator** `/tools/feasibility` — SARS 2025/26 transfer duty, bond amortisation, vacancy, levies/rates/insurance, yields, cash-on-cash, hold-period projection. Prefills from any listing via `?price=`.
+- **Property detail**: ZAR formatting fixed, view counter, "View on Globe", market context (median / range / per m² from our own listings), and an **In the area** report from OpenStreetMap — hospitals, police, schools, shopping, transport, parks, places to visit — with distances.
+- **Viewing requests**: booking form on every listing.
+- **Agent portal** `/agent` — listings table with views + viewing counts, status changes, edit/delete, viewing-request inbox (confirm / decline / complete), and a listing form with client-side-resized photo upload, coordinates, and features.
+- **Auth wiring**: `authGuard` now actually guards `/dashboard` and `/agent`; `/auth/*` and `/dashboard/*` child routes are live; `/login` and `/register` redirect; buyer/agent role at registration. `environment.localAuth` keeps accounts in localStorage until the backend exists.
+
+Still open: SAPS precinct crime data (needs a feed — the UI says so rather than guessing), real valuation data, a backend, mobile pass.
 
 ## 📄 Pages & Features Overview
 

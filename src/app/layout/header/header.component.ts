@@ -18,6 +18,7 @@ export class HeaderComponent {
   isMenuOpen = signal(false);
   user = computed(() => this.authService.user());
   isAuthenticated = computed(() => this.authService.isAuthenticated());
+  isAgent = computed(() => this.authService.user()?.role === 'agent');
   themeMode = computed(() => this.themeService.mode$());
 
   toggleMenu(): void {

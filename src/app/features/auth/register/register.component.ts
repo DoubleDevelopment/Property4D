@@ -17,7 +17,8 @@ export class RegisterComponent {
     email: '',
     password: '',
     firstName: '',
-    lastName: ''
+    lastName: '',
+    role: 'client'
   });
 
   error = signal<string | null>(null);
@@ -34,7 +35,7 @@ export class RegisterComponent {
 
     this.authService.register(this.registerData()).subscribe({
       next: () => {
-        this.router.navigate(['/dashboard']);
+        this.router.navigate([this.registerData().role === 'agent' ? '/agent' : '/dashboard']);
       },
       error: (err) => {
         this.error.set(err.error?.message || 'Registration failed. Please try again.');

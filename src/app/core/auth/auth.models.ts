@@ -3,7 +3,7 @@ export interface User {
   email: string;
   firstName: string;
   lastName: string;
-  role: 'client' | 'admin';
+  role: 'client' | 'agent' | 'admin';
   createdAt: Date;
   preferences?: UserPreferences;
 }
@@ -27,6 +27,7 @@ export interface RegisterData {
   lastName: string;
   investorType?: string;
   interests?: string[];
+  role?: 'client' | 'agent';
 }
 
 export interface AuthResponse {

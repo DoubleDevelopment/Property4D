@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { authGuard } from '@core/auth/auth.guard';
 
 export const routes: Routes = [
   {
@@ -18,20 +19,28 @@ export const routes: Routes = [
     loadComponent: () => import('./features/globe/globe.component').then(m => m.GlobeComponent)
   },
   {
+    path: 'tools/feasibility',
+    loadComponent: () => import('./features/tools/feasibility/feasibility.component').then(m => m.FeasibilityComponent)
+  },
+  {
     path: 'about',
     loadComponent: () => import('./features/about/about.component').then(m => m.AboutComponent)
   },
   {
-    path: 'login',
-    loadComponent: () => import('./features/auth/login/login.component').then(m => m.LoginComponent)
+    path: 'auth',
+    loadChildren: () => import('./features/auth/auth.routes').then(m => m.AUTH_ROUTES)
   },
-  {
-    path: 'register',
-    loadComponent: () => import('./features/auth/register/register.component').then(m => m.RegisterComponent)
-  },
+  { path: 'login', redirectTo: 'auth/login' },
+  { path: 'register', redirectTo: 'auth/register' },
   {
     path: 'dashboard',
-    loadComponent: () => import('./features/dashboard/client/client-dashboard.component').then(m => m.ClientDashboardComponent)
+    canActivate: [authGuard],
+    loadChildren: () => import('./features/dashboard/dashboard.routes').then(m => m.DASHBOARD_ROUTES)
+  },
+  {
+    path: 'agent',
+    canActivate: [authGuard],
+    loadChildren: () => import('./features/agent/agent.routes').then(m => m.AGENT_ROUTES)
   },
   {
     path: '**',

@@ -1,0 +1,110 @@
+<section class="agent">
+  <div class="container">
+    <header class="agent-head">
+      <div>
+        <p class="eyebrow">Agent portal</p>
+        <h1>{{ user()?.firstName }}'s listings</h1>
+        <p class="lede">Everything you've listed, how it's performing, and who wants to see it.</p>
+      </div>
+      <a routerLink="/agent/listings/new" class="btn btn-primary">+ New listing</a>
+    </header>
+
+    <div class="kpis">
+      <div class="kpi"><span>Listings</span><strong>{{ listings().length }}</strong><small>{{ activeListings() }} available</small></div>
+      <div class="kpi"><span>Total views</span><strong>{{ totalViews() }}</strong><small>across your listings</small></div>
+      <div class="kpi" [class.attention]="pendingViewings() > 0"><span>Viewing requests</span><strong>{{ pendingViewings() }}</strong><small>awaiting reply</small></div>
+    </div>
+
+    <div class="agent-grid">
+      <!-- ===== Listings ===== -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Listings</h2>
+          <label class="toggle"><input type="checkbox" [checked]="showAll()" (change)="showAll.set($any($event.target).checked)"> Include seed listings</label>
+        </div>
+
+        @if (!loaded()) {
+          <p class="text-muted">Loading…</p>
+        } @else if (listings().length === 0) {
+          <div class="empty">
+            <p>No listings yet.</p>
+            <a routerLink="/agent/listings/new" class="btn btn-secondary">Create your first listing</a>
+          </div>
+        } @else {
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr><th>Property</th><th>Price</th><th>Status</th><th class="num">Views</th><th class="num">Viewings</th><th></th></tr>
+              </thead>
+              <tbody>
+                @for (p of listings(); track p.id) {
+                  <tr>
+                    <td class="prop">
+                      @if (p.images[0]) { <img [src]="p.images[0]" alt=""> } @else { <span class="thumb-empty"></span> }
+                      <div>
+                        <a [routerLink]="['/properties', p.id]">{{ p.title }}</a>
+                        <small>{{ p.location.city }}, {{ p.location.province }}</small>
+                      </div>
+                    </td>
+                    <td>{{ compact(p.price) }}</td>
+                    <td>
+                      <select [value]="p.status" (change)="markStatus(p, $any($event.target).value)" class="status" [attr.data-status]="p.status">
+                        <option value="available">Available</option>
+                        <option value="pending">Pending</option>
+                        <option value="sold">Sold</option>
+                      </select>
+                    </td>
+                    <td class="num">{{ viewsFor(p.id) }}</td>
+                    <td class="num">{{ viewingsFor(p.id) }}</td>
+                    <td class="actions">
+                      <a [routerLink]="['/globe']" [queryParams]="{ focus: p.id }" title="View on globe">Globe</a>
+                      <a [routerLink]="['/agent/listings', p.id, 'edit']">Edit</a>
+                      <button type="button" (click)="remove(p)">Delete</button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+
+      <!-- ===== Viewing requests ===== -->
+      <div class="panel">
+        <div class="panel-head"><h2>Viewing requests</h2></div>
+        @if (viewings().length === 0) {
+          <p class="text-muted">No requests yet. They'll land here when someone books a viewing from a listing page.</p>
+        } @else {
+          <ul class="requests">
+            @for (v of viewings(); track v.id) {
+              <li [attr.data-status]="v.status">
+                <div class="req-top">
+                  <strong>{{ v.name }}</strong>
+                  <span class="pill">{{ v.status }}</span>
+                </div>
+                <div class="req-prop">{{ v.propertyTitle }}</div>
+                <div class="req-meta">
+                  <span>{{ v.email }}</span>
+                  @if (v.phone) { <span>{{ v.phone }}</span> }
+                  @if (v.preferredDate) { <span>Prefers {{ v.preferredDate }}</span> }
+                  <span>Sent {{ when(v.createdAt) }}</span>
+                </div>
+                @if (v.message) { <p class="req-msg">“{{ v.message }}”</p> }
+                @if (v.status === 'requested') {
+                  <div class="req-actions">
+                    <button type="button" class="btn btn-primary btn-sm" (click)="setStatus(v, 'confirmed')">Confirm</button>
+                    <button type="button" class="btn btn-ghost btn-sm" (click)="setStatus(v, 'declined')">Decline</button>
+                  </div>
+                } @else if (v.status === 'confirmed') {
+                  <div class="req-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" (click)="setStatus(v, 'completed')">Mark completed</button>
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    </div>
+  </div>
+</section>

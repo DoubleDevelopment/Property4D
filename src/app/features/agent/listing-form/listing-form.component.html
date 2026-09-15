@@ -1,0 +1,110 @@
+<section class="lf">
+  <div class="container">
+    <a routerLink="/agent" class="btn btn-ghost back">← Back to portal</a>
+    <header class="lf-head">
+      <p class="eyebrow">Agent portal</p>
+      <h1>{{ editingId() ? 'Edit listing' : 'New listing' }}</h1>
+    </header>
+
+    @if (error()) { <div class="form-error">{{ error() }}</div> }
+
+    <div class="lf-grid">
+      <div class="col">
+        <div class="group">
+          <h3>The basics</h3>
+          <label><span>Title</span><input type="text" [value]="draft().title" (input)="set('title', $any($event.target).value)" placeholder="e.g. Sandton Skye Penthouse"></label>
+          <label><span>Description</span><textarea rows="5" [value]="draft().description" (input)="set('description', $any($event.target).value)" placeholder="What makes this place worth a look?"></textarea></label>
+          <div class="two">
+            <label><span>Type</span>
+              <select [value]="draft().type" (change)="set('type', $any($event.target).value)">
+                <option value="residential">Residential</option>
+                <option value="luxury">Luxury</option>
+                <option value="commercial">Commercial</option>
+                <option value="land">Land</option>
+              </select>
+            </label>
+            <label><span>Status</span>
+              <select [value]="draft().status" (change)="set('status', $any($event.target).value)">
+                <option value="available">Available</option>
+                <option value="pending">Pending</option>
+                <option value="sold">Sold</option>
+              </select>
+            </label>
+          </div>
+          <label><span>Asking price (ZAR)</span><input type="text" inputmode="numeric" [value]="draft().price ? (draft().price | number:'1.0-0') : ''" (change)="setNumber('price', $any($event.target).value)" placeholder="2 500 000"></label>
+        </div>
+
+        <div class="group">
+          <h3>Where</h3>
+          <label><span>Street address</span><input type="text" [value]="draft().address" (input)="set('address', $any($event.target).value)"></label>
+          <div class="two">
+            <label><span>City / suburb</span><input type="text" [value]="draft().city" (input)="set('city', $any($event.target).value)"></label>
+            <label><span>Province</span>
+              <select [value]="draft().province" (change)="set('province', $any($event.target).value)">
+                @for (p of provinces; track p) { <option [value]="p">{{ p }}</option> }
+              </select>
+            </label>
+          </div>
+          <label><span>Postal code</span><input type="text" [value]="draft().postalCode" (input)="set('postalCode', $any($event.target).value)"></label>
+          <div class="coords">
+            <div class="two">
+              <label><span>Latitude</span><input type="text" inputmode="decimal" [value]="draft().lat ?? ''" (change)="setNumber('lat', $any($event.target).value)" placeholder="-26.1068"></label>
+              <label><span>Longitude</span><input type="text" inputmode="decimal" [value]="draft().lng ?? ''" (change)="setNumber('lng', $any($event.target).value)" placeholder="28.0527"></label>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="useMyLocation()">Use my current location</button>
+            <p class="hint">Coordinates put the listing on the globe. Right-click a spot in Google Maps to copy them, or stand at the property and use your location.</p>
+          </div>
+        </div>
+
+        <div class="group">
+          <h3>Features</h3>
+          <div class="three">
+            <label><span>Bedrooms</span><input type="text" inputmode="numeric" [value]="draft().bedrooms" (input)="set('bedrooms', $any($event.target).value)"></label>
+            <label><span>Bathrooms</span><input type="text" inputmode="decimal" [value]="draft().bathrooms" (input)="set('bathrooms', $any($event.target).value)"></label>
+            <label><span>Parking</span><input type="text" inputmode="numeric" [value]="draft().parking" (input)="set('parking', $any($event.target).value)"></label>
+          </div>
+          <div class="two">
+            <label><span>Floor area (m²)</span><input type="text" inputmode="numeric" [value]="draft().floorArea" (input)="set('floorArea', $any($event.target).value)"></label>
+            <label><span>Stand size (m²)</span><input type="text" inputmode="numeric" [value]="draft().standSize" (input)="set('standSize', $any($event.target).value)"></label>
+          </div>
+          <label><span>Extras <small>comma-separated</small></span><input type="text" [value]="draft().extras" (input)="set('extras', $any($event.target).value)" placeholder="Pool, Solar, Fibre, Borehole"></label>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="group photos">
+          <h3>Photos</h3>
+          <label class="dropzone">
+            <input type="file" accept="image/*" multiple (change)="onFiles($event)">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 15 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/></svg>
+            <strong>Add photos</strong>
+            <span>JPG or PNG — they're resized to 1400px on upload. First photo is the cover.</span>
+          </label>
+          @if (uploading() > 0) { <p class="hint">Processing {{ uploading() }} photo{{ uploading() === 1 ? '' : 's' }}…</p> }
+          @if (draft().images.length) {
+            <ul class="photo-list">
+              @for (img of draft().images; track $index) {
+                <li [class.cover]="$index === 0">
+                  <img [src]="img" alt="">
+                  <div class="photo-actions">
+                    @if ($index === 0) { <span class="cover-tag">Cover</span> }
+                    <button type="button" (click)="moveImage($index, -1)" [disabled]="$index === 0" title="Move earlier">←</button>
+                    <button type="button" (click)="moveImage($index, 1)" [disabled]="$index === draft().images.length - 1" title="Move later">→</button>
+                    <button type="button" class="danger" (click)="removeImage($index)" title="Remove">×</button>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+
+        <div class="group save">
+          <button type="button" class="btn btn-primary btn-full" (click)="save()" [disabled]="saving() || uploading() > 0">
+            {{ saving() ? 'Saving…' : (editingId() ? 'Save changes' : 'Publish listing') }}
+          </button>
+          <p class="hint">Listings save to this browser until the API is live. Use <em>Export</em> on the portal if you need a copy.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

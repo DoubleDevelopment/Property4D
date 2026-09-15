@@ -31,8 +31,9 @@ export class LoginComponent {
     this.isLoading.set(true);
 
     this.authService.login(this.credentials()).subscribe({
-      next: () => {
-        this.router.navigate(['/dashboard']);
+      next: (res) => {
+        const returnUrl = new URLSearchParams(location.search).get('returnUrl');
+        this.router.navigateByUrl(returnUrl || (res.user.role === 'agent' ? '/agent' : '/dashboard'));
       },
       error: (err) => {
         this.error.set(err.error?.message || 'Login failed. Please try again.');

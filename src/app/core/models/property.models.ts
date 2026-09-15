@@ -16,6 +16,8 @@ export interface Property {
   };
   createdAt: Date;
   updatedAt: Date;
+  /** Owning agent (local user id until the API assigns real ones). */
+  agentId?: string;
 }
 
 export interface PropertyLocation {

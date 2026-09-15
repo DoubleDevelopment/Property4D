@@ -1,0 +1,184 @@
+<section class="feas">
+  <div class="container">
+    <header class="feas-head">
+      <p class="eyebrow">Tools</p>
+      <h1>Feasibility Calculator</h1>
+      <p class="lede">Run the numbers on a South African buy-to-let before you fall in love with it. Transfer duty on the {{ dutyYear }} SARS brackets, bond amortisation, vacancy, levies, and a hold-period projection — all live as you type.</p>
+    </header>
+
+    <div class="feas-grid">
+      <!-- ================= INPUTS ================= -->
+      <div class="inputs">
+        <div class="group">
+          <h3>Purchase</h3>
+          <label>
+            <span>Purchase price</span>
+            <input type="text" inputmode="numeric" [value]="inputs().purchasePrice | number:'1.0-0'" (change)="set('purchasePrice', $any($event.target).value)">
+          </label>
+          <label>
+            <span>Deposit <em>{{ inputs().depositPct }}%</em></span>
+            <input type="range" min="0" max="100" step="5" [value]="inputs().depositPct" (input)="set('depositPct', $any($event.target).value)">
+          </label>
+          <label>
+            <span>Transfer attorney fees <small>estimate, editable</small></span>
+            <input type="text" inputmode="numeric" [value]="inputs().transferFees | number:'1.0-0'" (change)="set('transferFees', $any($event.target).value)">
+          </label>
+          <label>
+            <span>Bond registration costs <small>estimate, editable</small></span>
+            <input type="text" inputmode="numeric" [value]="inputs().bondCosts | number:'1.0-0'" (change)="set('bondCosts', $any($event.target).value)">
+          </label>
+        </div>
+
+        <div class="group">
+          <h3>Financing</h3>
+          <label>
+            <span>Interest rate <em>{{ inputs().interestRatePct }}%</em></span>
+            <input type="range" min="5" max="18" step="0.25" [value]="inputs().interestRatePct" (input)="set('interestRatePct', $any($event.target).value)">
+          </label>
+          <label>
+            <span>Term <em>{{ inputs().termYears }} years</em></span>
+            <input type="range" min="5" max="30" step="5" [value]="inputs().termYears" (input)="set('termYears', $any($event.target).value)">
+          </label>
+        </div>
+
+        <div class="group">
+          <h3>Rental income</h3>
+          <label>
+            <span>Monthly rent</span>
+            <input type="text" inputmode="numeric" [value]="inputs().monthlyRent | number:'1.0-0'" (change)="set('monthlyRent', $any($event.target).value)">
+          </label>
+          <label>
+            <span>Vacancy allowance <em>{{ inputs().vacancyPct }}%</em></span>
+            <input type="range" min="0" max="25" step="1" [value]="inputs().vacancyPct" (input)="set('vacancyPct', $any($event.target).value)">
+          </label>
+        </div>
+
+        <div class="group">
+          <h3>Monthly costs</h3>
+          <div class="two">
+            <label>
+              <span>Levies</span>
+              <input type="text" inputmode="numeric" [value]="inputs().monthlyLevies | number:'1.0-0'" (change)="set('monthlyLevies', $any($event.target).value)">
+            </label>
+            <label>
+              <span>Rates &amp; taxes</span>
+              <input type="text" inputmode="numeric" [value]="inputs().monthlyRates | number:'1.0-0'" (change)="set('monthlyRates', $any($event.target).value)">
+            </label>
+          </div>
+          <label>
+            <span>Insurance</span>
+            <input type="text" inputmode="numeric" [value]="inputs().monthlyInsurance | number:'1.0-0'" (change)="set('monthlyInsurance', $any($event.target).value)">
+          </label>
+          <label>
+            <span>Maintenance reserve <em>{{ inputs().maintenancePct }}% of rent</em></span>
+            <input type="range" min="0" max="15" step="1" [value]="inputs().maintenancePct" (input)="set('maintenancePct', $any($event.target).value)">
+          </label>
+          <label>
+            <span>Managing agent <em>{{ inputs().managementPct }}% of rent</em></span>
+            <input type="range" min="0" max="15" step="1" [value]="inputs().managementPct" (input)="set('managementPct', $any($event.target).value)">
+          </label>
+        </div>
+
+        <div class="group">
+          <h3>Growth &amp; horizon</h3>
+          <label>
+            <span>Capital appreciation <em>{{ inputs().appreciationPct }}% p.a.</em></span>
+            <input type="range" min="0" max="15" step="0.5" [value]="inputs().appreciationPct" (input)="set('appreciationPct', $any($event.target).value)">
+          </label>
+          <label>
+            <span>Rent growth <em>{{ inputs().rentGrowthPct }}% p.a.</em></span>
+            <input type="range" min="0" max="15" step="0.5" [value]="inputs().rentGrowthPct" (input)="set('rentGrowthPct', $any($event.target).value)">
+          </label>
+          <label>
+            <span>Hold period <em>{{ inputs().holdYears }} years</em></span>
+            <input type="range" min="1" max="30" step="1" [value]="inputs().holdYears" (input)="set('holdYears', $any($event.target).value)">
+          </label>
+        </div>
+
+        <button type="button" class="btn btn-ghost" (click)="reset()">Reset to defaults</button>
+      </div>
+
+      <!-- ================= RESULTS ================= -->
+      <div class="results">
+        <div class="hero-card" [attr.data-tone]="verdict().tone">
+          <div class="hero-top">
+            <span class="badge">{{ verdict().label }}</span>
+            <span class="muted">Monthly cashflow after bond</span>
+          </div>
+          <div class="hero-number" [class.neg]="result().monthlyCashflow < 0">{{ zar(result().monthlyCashflow) }}<small>/mo</small></div>
+          <div class="hero-sub">
+            Break-even rent {{ zar(result().breakEvenRent) }} · you're at {{ zar(inputs().monthlyRent) }}
+          </div>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat"><span>Bond repayment</span><strong>{{ zar(result().monthlyRepayment) }}<small>/mo</small></strong></div>
+          <div class="stat"><span>Gross yield</span><strong>{{ pct(result().grossYieldPct) }}</strong></div>
+          <div class="stat"><span>Net yield</span><strong>{{ pct(result().netYieldPct) }}</strong></div>
+          <div class="stat"><span>Cash-on-cash</span><strong [class.neg]="result().cashOnCashPct < 0">{{ pct(result().cashOnCashPct) }}</strong></div>
+        </div>
+
+        <div class="card breakdown">
+          <h3>Cash needed to close</h3>
+          <dl>
+            <div><dt>Deposit ({{ inputs().depositPct }}%)</dt><dd>{{ zar(result().deposit) }}</dd></div>
+            <div><dt>Transfer duty <small>SARS {{ dutyYear }}</small></dt><dd>{{ zar(result().transferDuty) }}</dd></div>
+            <div><dt>Transfer attorney fees</dt><dd>{{ zar(inputs().transferFees) }}</dd></div>
+            <div><dt>Bond registration</dt><dd>{{ zar(inputs().bondCosts) }}</dd></div>
+            <div class="total"><dt>Total upfront</dt><dd>{{ zar(result().upfrontCash) }}</dd></div>
+          </dl>
+        </div>
+
+        <div class="card chart-card">
+          <div class="chart-head">
+            <h3>{{ inputs().holdYears }}-year projection</h3>
+            <div class="legend">
+              <span class="k value">Property value</span>
+              <span class="k loan">Loan balance</span>
+              <span class="k equity">Equity</span>
+            </div>
+          </div>
+          <svg class="chart" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+            <line x1="0" y1="40" x2="100" y2="40" class="axis"/>
+            <path [attr.d]="chart().value" class="l value"/>
+            <path [attr.d]="chart().loan" class="l loan"/>
+            <path [attr.d]="chart().equity" class="l equity"/>
+          </svg>
+          <div class="chart-foot">
+            <span>Year 1</span><span>Year {{ inputs().holdYears }}</span>
+          </div>
+          <div class="outcome">
+            <div><span>Equity at exit</span><strong>{{ zar(exit().equity) }}</strong></div>
+            <div><span>Cumulative cashflow</span><strong [class.neg]="exit().cumulativeCashflow < 0">{{ zar(exit().cumulativeCashflow) }}</strong></div>
+            <div><span>Total return on cash in</span><strong [class.neg]="result().totalReturn < 0">{{ zar(result().totalReturn) }} <em>({{ pct(result().totalReturnPct) }})</em></strong></div>
+            <div><span>Annualised</span><strong>{{ pct(result().annualisedReturnPct) }} p.a.</strong></div>
+          </div>
+        </div>
+
+        <details class="card table-card">
+          <summary>Year-by-year table</summary>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Year</th><th>Value</th><th>Loan</th><th>Equity</th><th>Rent</th><th>Cashflow</th><th>Cumulative</th></tr></thead>
+              <tbody>
+                @for (row of result().projection; track row.year) {
+                  <tr>
+                    <td>{{ row.year }}</td>
+                    <td>{{ zar(row.propertyValue) }}</td>
+                    <td>{{ zar(row.loanBalance) }}</td>
+                    <td>{{ zar(row.equity) }}</td>
+                    <td>{{ zar(row.annualRent) }}</td>
+                    <td [class.neg]="row.annualCashflow < 0">{{ zar(row.annualCashflow) }}</td>
+                    <td [class.neg]="row.cumulativeCashflow < 0">{{ zar(row.cumulativeCashflow) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </details>
+
+        <p class="disclaimer">Estimates only. Transfer duty uses the SARS {{ dutyYear }} brackets; attorney and bond costs are approximations you can overwrite. Not financial advice — check figures with your bond originator and conveyancer. <a routerLink="/properties">Find a property to run →</a></p>
+      </div>
+    </div>
+  </div>
+</section>

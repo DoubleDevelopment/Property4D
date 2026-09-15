@@ -1,178 +1,179 @@
 <div class="property-detail">
-
   @if (isLoading()) {
-
-    <div class="loading">
-
-      <p>Loading property...</p>
-
-    </div>
-
-  } @else if (property()) {
-
+    <div class="loading"><p>Loading property...</p></div>
+  } @else {
+  @if (property(); as p) {
     <div class="container">
-
       <a routerLink="/properties" class="back-link btn btn-ghost">← Back to Listings</a>
 
-
-
       <div class="property-hero fade-in">
-
         <div class="hero-image">
-
-          @if (property()!.images.length > 0) {
-
-            <img [src]="property()!.images[selectedImageIndex()]" [alt]="property()!.title" />
-
+          @if (p.images.length > 0) {
+            <img [src]="p.images[selectedImageIndex()]" [alt]="p.title" />
+          } @else {
+            <div class="hero-placeholder">No photos yet</div>
           }
-
-        </div>
-
-        
-
-        @if (property()!.images.length > 1) {
-
-          <div class="image-thumbnails">
-
-            @for (image of property()!.images; track $index) {
-
-              <button 
-
-                class="thumbnail"
-
-                [class.active]="selectedImageIndex() === $index"
-
-                (click)="selectImage($index)"
-
-              >
-
-                <img [src]="image" [alt]="'Image ' + ($index + 1)" />
-
-              </button>
-
-            }
-
+          <div class="hero-badges">
+            <span class="badge type">{{ p.type }}</span>
+            <span class="badge status" [attr.data-status]="p.status">{{ p.status }}</span>
           </div>
-
+        </div>
+        @if (p.images.length > 1) {
+          <div class="image-thumbnails">
+            @for (image of p.images; track $index) {
+              <button class="thumbnail" [class.active]="selectedImageIndex() === $index" (click)="selectImage($index)">
+                <img [src]="image" [alt]="'Image ' + ($index + 1)" />
+              </button>
+            }
+          </div>
         }
-
       </div>
-
-
 
       <div class="property-content slide-up">
-
         <div class="content-main">
-
           <header class="property-header">
-
-            <h1>{{ property()!.title }}</h1>
-
+            <h1>{{ p.title }}</h1>
             <p class="property-location text-large text-muted">
-
-              {{ property()!.location.address }}, {{ property()!.location.city }}, {{ property()!.location.country }}
-
+              {{ p.location.address }}, {{ p.location.city }}, {{ p.location.province }}
             </p>
-
-            <p class="property-price text-gold">
-
-              {{ formatPrice(property()!.price, property()!.currency) }}
-
-            </p>
-
+            <div class="price-row">
+              <p class="property-price text-gold">{{ formatPrice(p.price, p.currency) }}</p>
+              <span class="views" title="Views on Property4D">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                {{ views() }} {{ views() === 1 ? 'view' : 'views' }}
+              </span>
+            </div>
+            <div class="action-row">
+              <a class="btn btn-primary" [routerLink]="['/globe']" [queryParams]="{ focus: p.id }">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+                View on Globe
+              </a>
+              <a class="btn btn-secondary" routerLink="/tools/feasibility" [queryParams]="{ price: p.price }">Run the numbers</a>
+            </div>
           </header>
 
-
-
           <section class="property-section seam">
-
             <h2>Description</h2>
-
-            <p class="text-editorial">{{ property()!.description }}</p>
-
+            <p class="text-editorial">{{ p.description }}</p>
           </section>
-
-
 
           <section class="property-section seam">
-
             <h2>Features</h2>
-
             <div class="features-grid">
-
-              @for (feature of property()!.features; track feature.name) {
-
-                <div class="feature-item">
-
-                  <strong>{{ feature.name }}:</strong> {{ feature.value }}
-
-                </div>
-
+              @for (feature of p.features; track feature.name) {
+                <div class="feature-item"><strong>{{ feature.name }}</strong><span>{{ feature.value }}</span></div>
               }
-
             </div>
-
           </section>
 
-
-
-          @if (property()!.timeline.length > 0) {
-
+          <!-- ===== Market context ===== -->
+          @if (area().city || area().province) {
             <section class="property-section seam">
-
-              <h2>Timeline (4D)</h2>
-
-              <div class="timeline">
-
-                @for (event of property()!.timeline; track event.date) {
-
-                  <div class="timeline-item">
-
-                    <div class="timeline-marker"></div>
-
-                    <div class="timeline-content">
-
-                      <h4>{{ event.phase }}</h4>
-
-                      <p class="text-small text-muted">{{ event.date | date }}</p>
-
-                      <p>{{ event.description }}</p>
-
+              <h2>Market context</h2>
+              <div class="market-grid">
+                @for (a of [area().city, area().province]; track a?.label) {
+                  @if (a) {
+                    <div class="market-card">
+                      <div class="market-head">
+                        <span class="scope">{{ a.scope }}</span>
+                        <strong>{{ a.label }}</strong>
+                      </div>
+                      <dl>
+                        <div><dt>Median asking</dt><dd>{{ compact(a.medianPrice) }}</dd></div>
+                        <div><dt>Range</dt><dd>{{ compact(a.minPrice) }} – {{ compact(a.maxPrice) }}</dd></div>
+                        @if (a.medianPricePerSqm) {
+                          <div><dt>Median per m²</dt><dd>{{ formatPrice(a.medianPricePerSqm) }}</dd></div>
+                        }
+                        <div><dt>Mix</dt><dd>@for (m of a.typeMix; track m.type) {<span class="chip">{{ m.count }} {{ m.type }}</span>}</dd></div>
+                      </dl>
+                      <p class="basis">Based on {{ a.listings }} listings on Property4D</p>
                     </div>
-
-                  </div>
-
+                  }
                 }
-
               </div>
-
+              @if (pricePosition(); as pos) {
+                <div class="position">
+                  <div class="position-bar"><span [style.left.%]="pos.pct"></span></div>
+                  <p>This listing sits in the <strong>{{ pos.text }}</strong> of asking prices for {{ (area().city || area().province)!.label }}.</p>
+                </div>
+              }
             </section>
-
           }
 
+          <!-- ===== Neighbourhood ===== -->
+          <section class="property-section seam">
+            <h2>In the area</h2>
+            @if (reportLoading()) {
+              <p class="text-muted">Looking around the neighbourhood…</p>
+            } @else {
+            @if (report(); as r) {
+              @if (r.source === 'unavailable') {
+                <p class="text-muted">Neighbourhood data is temporarily unavailable — the map service didn't answer. Try again in a minute.</p>
+              } @else if (placeGroups().length === 0) {
+                <p class="text-muted">Nothing mapped within 5 km yet.</p>
+              } @else {
+                <div class="places-grid">
+                  @for (g of placeGroups(); track g.cat) {
+                    <div class="place-group" [attr.data-cat]="g.cat">
+                      <h3>{{ g.label }}</h3>
+                      <ul>
+                        @for (pl of g.places; track pl.id) {
+                          <li><span>{{ pl.name }}</span><em>{{ formatDistance(pl.distanceM) }}</em></li>
+                        }
+                      </ul>
+                    </div>
+                  }
+                </div>
+                <div class="security-note">
+                  <strong>Security.</strong> Nearest police stations are listed above from OpenStreetMap. Precinct-level crime statistics (SAPS) aren't connected yet — that's a data feed we still need to wire in, not something to guess at.
+                </div>
+                <p class="basis">Places within 5 km, from OpenStreetMap contributors.</p>
+              }
+            }
+            }
+          </section>
+
+          @if (p.timeline.length > 0) {
+            <section class="property-section seam">
+              <h2>Timeline (4D)</h2>
+              <div class="timeline">
+                @for (event of p.timeline; track event.date) {
+                  <div class="timeline-item">
+                    <div class="timeline-marker"></div>
+                    <div class="timeline-content">
+                      <h4>{{ event.phase }}</h4>
+                      <p class="text-small text-muted">{{ event.date | date }}</p>
+                      <p>{{ event.description }}</p>
+                    </div>
+                  </div>
+                }
+              </div>
+            </section>
+          }
         </div>
 
-
-
         <aside class="content-sidebar">
-
-          <div class="card">
-
-            <h3>Contact</h3>
-
-            <p class="text-small text-muted">Interested in this property?</p>
-
-            <button class="btn btn-primary btn-full">Request Information</button>
-
+          <div class="card viewing-card">
+            <h3>Book a viewing</h3>
+            @if (viewingSent()) {
+              <div class="sent">
+                <strong>Request sent.</strong>
+                <p>The listing agent will confirm a time by email.</p>
+              </div>
+            } @else {
+              <p class="text-small text-muted">Pick a day that suits you and the agent will confirm.</p>
+              @if (viewingError()) { <p class="form-error">{{ viewingError() }}</p> }
+              <label><span>Name</span><input type="text" [value]="viewing().name" (input)="updateViewing('name', $any($event.target).value)"></label>
+              <label><span>Email</span><input type="email" [value]="viewing().email" (input)="updateViewing('email', $any($event.target).value)"></label>
+              <label><span>Phone</span><input type="tel" [value]="viewing().phone" (input)="updateViewing('phone', $any($event.target).value)"></label>
+              <label><span>Preferred date</span><input type="date" [value]="viewing().preferredDate" (input)="updateViewing('preferredDate', $any($event.target).value)"></label>
+              <label><span>Message</span><textarea rows="3" [value]="viewing().message" (input)="updateViewing('message', $any($event.target).value)"></textarea></label>
+              <button class="btn btn-primary btn-full" (click)="submitViewing()">Request viewing</button>
+            }
           </div>
-
         </aside>
-
       </div>
-
     </div>
-
   }
-
+  }
 </div>
-
