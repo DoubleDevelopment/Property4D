@@ -91,6 +91,19 @@ export class Globe3dComponent implements AfterViewInit, OnDestroy {
   @Input() autoRotate = true;
   @Input() autoRotateSpeed = 0.15; // radians per second
 
+  /**
+   * When false, OrbitControls are disabled so the page can scroll over the
+   * canvas (a scroll-driven section must not hijack the wheel). Toggling at
+   * runtime is supported.
+   */
+  @Input()
+  set interactive(value: boolean) {
+    this._interactive = value;
+    if (this.controls) this.controls.enabled = value;
+  }
+  get interactive(): boolean { return this._interactive; }
+  private _interactive = true;
+
   /** Emits a marker's id when the user clicks its pin on the sphere. */
   @Output() markerClick = new EventEmitter<Globe3dMarker>();
 
@@ -374,6 +387,7 @@ export class Globe3dComponent implements AfterViewInit, OnDestroy {
 
   private initControls(): void {
     this.controls = new OrbitControls(this.camera, this.canvasRef.nativeElement);
+    this.controls.enabled = this._interactive;
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
     // Allow the camera almost onto the surface so atmosphere entry can fire
@@ -565,6 +579,24 @@ export class Globe3dComponent implements AfterViewInit, OnDestroy {
   }
 
   // ==================== PUBLIC API ====================
+
+  /**
+   * Scroll-driven dive. `progress` 0 = wide orbit, 1 = just above the
+   * atmosphere over `lat`/`lng`. Accounts for the planet's current spin so the
+   * target stays under the camera even if autoRotate ran before the dive began.
+   * Never crosses `atmosphereEntryDistance`, so it won't trigger the entry event.
+   */
+  setDive(progress: number, lat: number, lng: number, farDistance = 3.4, nearDistance = 1.28): void {
+    if (!this.camera || !this.earth) return;
+    const t = THREE.MathUtils.clamp(progress, 0, 1);
+    const eased = t * t * (3 - 2 * t);
+    const distance = THREE.MathUtils.lerp(farDistance, Math.max(nearDistance, this.atmosphereEntryDistance + 0.05), eased);
+    const target = this.latLngToVector3(lat, lng, distance).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.earth.rotation.y);
+    // Lift the far view slightly so the whole planet reads as a hero object.
+    target.y += (1 - eased) * 0.35;
+    this.camera.position.copy(target);
+    this.camera.lookAt(0, 0, 0);
+  }
 
   /**
    * Smoothly rotate+zoom the camera so the given lat/lng faces the camera.

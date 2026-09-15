@@ -28,3 +28,6 @@ dist-ssr
 
 # Stray copies of the git directory must never be committed
 .git copy/
+
+# Agent skill packs (installed per-machine via npx, not source)
+.claude/skills/
