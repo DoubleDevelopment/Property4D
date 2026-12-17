@@ -5,6 +5,11 @@ import { Property, PropertyFilter } from '@core/models/property.models';
 import { environment } from '@environments/environment';
 
 /** Real South African property dummy data with verified addresses & coordinates */
+/** True for the built-in demo listings (not a real property on the market). */
+export function isSampleListing(id: string): boolean {
+  return MOCK_PROPERTIES.some(p => p.id === id);
+}
+
 const MOCK_PROPERTIES: Property[] = [
   // --- GAUTENG ---
   {

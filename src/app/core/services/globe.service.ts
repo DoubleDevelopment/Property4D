@@ -219,7 +219,7 @@ export class GlobeService {
           paint: { 'raster-opacity': 0.6 }
         }
       ],
-      glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf'
+      glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf'
     };
   }
 
@@ -296,7 +296,7 @@ export class GlobeService {
         layout: {
           'symbol-placement': 'line',
           'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']],
-          'text-font': ['Open Sans Regular'],
+          'text-font': ['Noto Sans Regular'],
           'text-size': 11,
           'text-letter-spacing': 0.05
         },
@@ -413,7 +413,7 @@ export class GlobeService {
         'text-field': ['get', 'name'],
         'text-size': ['interpolate', ['linear'], ['zoom'], 1.5, 10, 4, 15],
         'text-offset': [0, 1.8],
-        'text-font': ['Open Sans Regular'],
+        'text-font': ['Noto Sans Regular'],
         'text-allow-overlap': false
       },
       paint: {
@@ -475,7 +475,7 @@ export class GlobeService {
       layout: {
         'text-field': ['get', 'name'],
         'text-size': ['interpolate', ['linear'], ['zoom'], 5, 11, 7, 15],
-        'text-font': ['Open Sans Regular'],
+        'text-font': ['Noto Sans Regular'],
         'text-allow-overlap': false
       },
       paint: {
@@ -718,7 +718,7 @@ export class GlobeService {
         'text-size': ['interpolate', ['linear'], ['zoom'], 9, 10, 12, 13],
         'text-offset': [0, 1.2],
         'text-anchor': 'top',
-        'text-font': ['Open Sans Regular'],
+        'text-font': ['Noto Sans Regular'],
         'text-allow-overlap': false
       },
       paint: {
@@ -1024,7 +1024,7 @@ export class GlobeService {
         'text-size': 11,
         'text-offset': [0, -1.2],
         'text-anchor': 'bottom',
-        'text-font': ['Open Sans Regular']
+        'text-font': ['Noto Sans Regular']
       },
       paint: {
         'text-color': '#FFFFFF',

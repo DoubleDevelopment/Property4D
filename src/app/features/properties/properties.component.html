@@ -1,136 +1,127 @@
-<div class="properties-page">
-  <div class="container">
+<div class="collection">
 
-    <!-- Hero strip -->
-    <header class="listings-hero">
-      <div class="hero-text">
-        <span class="eyebrow">LISTINGS</span>
-        <h1>Explore the Portfolio</h1>
-        <p class="hero-sub">Every property is a node on the Property4D globe. Click <em>View on Globe</em> for a live virtual fly-in.</p>
-      </div>
+  <!-- ===== The room's title wall ===== -->
+  <header class="room-head">
+    <div class="room-title">
+      <span class="label">Nº 01 — The collection</span>
+      <h1>Every place, <em>framed.</em></h1>
+      <p>Each listing hangs here as a piece: catalogued, measured and valued. Step close to any of them, or fly to it on the globe.</p>
+    </div>
+    <dl class="wall-label">
+      <div><dt>Works</dt><dd>{{ stats().total }}</dd></div>
+      <div><dt>Provinces</dt><dd>{{ stats().provinces }}</dd></div>
+      <div><dt>Median asking</dt><dd>{{ rand(stats().median) }}</dd></div>
+    </dl>
+  </header>
 
-      <div class="hero-stats" aria-label="Portfolio stats">
-        <div class="stat">
-          <span class="stat-value">{{ stats().total }}</span>
-          <span class="stat-label">Listings</span>
-        </div>
-        <div class="stat">
-          <span class="stat-value">{{ stats().countries }}</span>
-          <span class="stat-label">Markets</span>
-        </div>
-        <div class="stat">
-          <span class="stat-value">{{ formatCompact(stats().avgPrice) }}</span>
-          <span class="stat-label">Avg. Price</span>
-        </div>
-      </div>
-    </header>
+  <!-- ===== Wayfinding: wings, search, order, hang ===== -->
+  <div class="toolbar">
+    <nav class="wings" aria-label="Filter by type">
+      @for (f of typeFilters; track f.key) {
+        <button type="button" class="wing" [class.active]="activeType() === f.key" (click)="setType(f.key)" p4dSound>{{ f.label }}</button>
+      }
+    </nav>
 
-    <!-- Toolbar: search + chip filters -->
-    <div class="listings-toolbar">
-      <div class="search-field">
-        <span class="search-icon">⌕</span>
-        <input
-          type="text"
-          placeholder="Search by title, city, province, or country…"
-          [ngModel]="searchTerm()"
-          (ngModelChange)="searchTerm.set($event)"
-          aria-label="Search properties" />
+    <div class="tools">
+      <label class="search">
+        <p4d-icon name="search" [size]="16" />
+        <input type="text" placeholder="City, suburb or province"
+               [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" aria-label="Search the collection" />
         @if (searchTerm()) {
-          <button class="clear-btn" (click)="searchTerm.set('')" aria-label="Clear search">×</button>
+          <button type="button" (click)="searchTerm.set('')" aria-label="Clear search"><p4d-icon name="close" [size]="14" [seam]="false" /></button>
         }
-      </div>
+      </label>
 
-      <div class="chip-row">
-        @for (f of typeFilters; track f.key) {
-          <button
-            class="chip"
-            [class.active]="activeType() === f.key"
-            (click)="setType(f.key)">
-            {{ f.label }}
-          </button>
-        }
+      <label class="order">
+        <span class="label">Order</span>
+        <select [ngModel]="order()" (ngModelChange)="order.set($event)" aria-label="Order the collection">
+          <option value="catalogue">Catalogue</option>
+          <option value="price-desc">Price, high first</option>
+          <option value="price-asc">Price, low first</option>
+        </select>
+      </label>
+
+      <div class="hang" role="group" aria-label="How to hang the collection">
+        <button type="button" [class.active]="hang() === 'salon'" (click)="setHang('salon')" title="Salon hang" aria-label="Salon hang" p4dSound><p4d-icon name="grid" [size]="16" /></button>
+        <button type="button" [class.active]="hang() === 'index'" (click)="setHang('index')" title="Inventory index" aria-label="Inventory index" p4dSound><p4d-icon name="menu" [size]="16" /></button>
       </div>
     </div>
-
-    <!-- Results count -->
-    @if (!isLoading() && properties().length > 0) {
-      <div class="results-count">
-        Showing <strong>{{ filteredProperties().length }}</strong> of {{ properties().length }}
-      </div>
-    }
-
-    <!-- States -->
-    @if (isLoading()) {
-      <div class="loading-state">
-        <div class="spinner"></div>
-        <p>Loading properties…</p>
-      </div>
-    } @else if (properties().length === 0) {
-      <div class="empty-state">
-        <div class="empty-icon">◇</div>
-        <h2>No Properties Yet</h2>
-        <p>Listings will appear here as they are added.</p>
-      </div>
-    } @else if (filteredProperties().length === 0) {
-      <div class="empty-state">
-        <div class="empty-icon">⌕</div>
-        <h2>No matches</h2>
-        <p>Try a different search term or clear your filters.</p>
-        <button class="btn btn-secondary" (click)="clearFilters()">Clear filters</button>
-      </div>
-    } @else {
-      <div class="properties-grid">
-        @for (property of filteredProperties(); track property.id) {
-          <article class="property-card">
-
-            <a class="card-image" [routerLink]="['/properties', property.id]" [attr.aria-label]="property.title">
-              @if (property.images && property.images.length > 0) {
-                <img [src]="property.images[0]" [alt]="property.title" loading="lazy">
-              } @else {
-                <div class="image-placeholder">
-                  <span>◈</span>
-                </div>
-              }
-              <div class="card-badges">
-                <span class="badge type type-{{ property.type }}">{{ property.type }}</span>
-                <span class="badge status status-{{ property.status }}">{{ property.status }}</span>
-              </div>
-            </a>
-
-            <div class="card-body">
-              <a class="card-title" [routerLink]="['/properties', property.id]">
-                {{ property.title }}
-              </a>
-              <p class="card-location">
-                <span class="loc-pin">◉</span>
-                {{ property.location.city }}, {{ property.location.province }}
-              </p>
-
-              <div class="card-price-row">
-                <span class="price">{{ formatPrice(property.price, property.currency) }}</span>
-              </div>
-
-              @if (property.features && property.features.length > 0) {
-                <div class="feature-chips">
-                  @for (feature of property.features.slice(0, 3); track feature.name) {
-                    <span class="feature-chip">{{ feature.name }}: {{ feature.value }}</span>
-                  }
-                </div>
-              }
-
-              <div class="card-actions">
-                <a class="btn btn-ghost" [routerLink]="['/properties', property.id]">Details</a>
-                <button
-                  class="btn btn-primary"
-                  (click)="viewOnGlobe(property, $event)"
-                  title="Open this property on the 3D globe">
-                  ◉ View on Globe
-                </button>
-              </div>
-            </div>
-          </article>
-        }
-      </div>
-    }
   </div>
+
+  @if (!isLoading() && properties().length > 0) {
+    <p class="count label">Showing {{ filteredProperties().length }} of {{ properties().length }} works</p>
+  }
+
+  <!-- ===== States ===== -->
+  @if (isLoading()) {
+    <div class="salon">
+      @for (i of [0, 1, 2, 3, 4, 5]; track i) { <div class="frame f-std sk"></div> }
+    </div>
+  } @else if (properties().length === 0) {
+    <div class="empty">
+      <h2>The walls are bare</h2>
+      <p>Listings will hang here as they are added.</p>
+    </div>
+  } @else if (filteredProperties().length === 0) {
+    <div class="empty">
+      <h2>Nothing on this wall</h2>
+      <p>No works match that search. Try another city or clear the filters.</p>
+      <button class="btn btn-secondary" (click)="clearFilters()">Clear filters</button>
+    </div>
+  } @else if (hang() === 'salon') {
+
+    <!-- ===== Salon hang ===== -->
+    <div class="salon">
+      @for (p of filteredProperties(); track p.id; let i = $index) {
+        <article class="frame" [ngClass]="frameClass(i, p)" [p4dReveal]="i % 4">
+          <a class="mat" [routerLink]="['/properties', p.id]" [attr.aria-label]="p.title" p4dSpotlight p4dSound>
+            @if (p.images.length > 0) {
+              <img [src]="p.images[0]" [alt]="p.title" loading="lazy" />
+            } @else {
+              <div class="plate">
+                <span class="plate-no">{{ no(p, i) }}</span>
+                <span class="label">Photography to come</span>
+              </div>
+            }
+            @if (p.status !== 'available') { <span class="dot-sold" [attr.data-status]="p.status">{{ p.status === 'sold' ? 'Sold' : 'Under offer' }}</span> }
+          </a>
+          <div class="placard">
+            <div class="placard-top">
+              <span class="cat-no">{{ no(p, i) }}</span>
+              <button type="button" class="globe-link" (click)="viewOnGlobe(p, $event)" title="Fly in on the globe" aria-label="Fly in on the globe" p4dSound>
+                <p4d-icon name="globe" [size]="16" />
+              </button>
+            </div>
+            <a class="title" [routerLink]="['/properties', p.id]">{{ p.title }}</a>
+            <p class="medium">{{ p.location.city }}, {{ p.location.province }}</p>
+            <p class="medium"><span class="cap">{{ p.type }}</span>@if (dims(p); as d) { · {{ d }} }@if (isSample(p.id)) { · sample }</p>
+            <p class="value">{{ formatPrice(p.price, p.currency) }}</p>
+          </div>
+        </article>
+      }
+    </div>
+
+  } @else {
+
+    <!-- ===== Inventory index ===== -->
+    <ol class="index">
+      <li class="index-head label" aria-hidden="true">
+        <span>Nº</span><span>Work</span><span>Place</span><span>Medium</span><span class="r">Asking</span>
+      </li>
+      @for (p of filteredProperties(); track p.id; let i = $index) {
+        <li>
+          <a class="row" [routerLink]="['/properties', p.id]" p4dSound>
+            <span class="cat-no">{{ no(p, i) }}</span>
+            <span class="work">
+              @if (p.images.length > 0) { <img [src]="p.images[0]" alt="" loading="lazy" /> } @else { <i class="noimg"></i> }
+              {{ p.title }}
+            </span>
+            <span class="place">{{ p.location.city }}, {{ p.location.province }}</span>
+            <span class="medium"><span class="cap">{{ p.type }}</span>@if (dims(p); as d) { · {{ d }} }</span>
+            <span class="r price">{{ formatPrice(p.price, p.currency) }}</span>
+          </a>
+        </li>
+      }
+    </ol>
+  }
 </div>

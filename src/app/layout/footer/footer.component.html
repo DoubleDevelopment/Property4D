@@ -1,21 +1,28 @@
 <footer class="footer">
-  <div class="container">
-    <div class="footer-inner">
-      <div class="footer-brand">
-        <span class="brand-title">Property 4D</span>
-        <p class="brand-tagline">Real estate visualized across space, time, value, and experience.</p>
-      </div>
-
-      <nav class="footer-links">
-        <a routerLink="/properties">Properties</a>
-        <a routerLink="/globe">Globe</a>
-        <a routerLink="/about">About</a>
-        <a routerLink="/login">Login</a>
-      </nav>
-
-      <div class="footer-meta">
-        <p>&copy; {{ currentYear }} Property 4D. All rights reserved.</p>
-      </div>
+  <div class="seam-rule" aria-hidden="true"></div>
+  <div class="inner">
+    <div class="sign">
+      <span class="word">Property <em>4D</em></span>
+      <p>A museum of South African places. Every home on a living globe, labelled with its value and its story.</p>
     </div>
+
+    <nav class="plan" aria-label="Floor plan">
+      <span class="label">Floor plan</span>
+      <a routerLink="/properties"><span>01</span>Collection</a>
+      <a routerLink="/globe"><span>02</span>Observatory</a>
+      <a routerLink="/tools/feasibility"><span>03</span>Appraisal</a>
+      <a routerLink="/about"><span>04</span>About</a>
+    </nav>
+
+    <nav class="plan" aria-label="Members">
+      <span class="label">Members</span>
+      <a routerLink="/auth/login">Sign in</a>
+      <a routerLink="/auth/register">Become a member</a>
+      <a routerLink="/auth/register">List a property</a>
+    </nav>
+  </div>
+  <div class="colophon">
+    <span>&copy; {{ currentYear }} Property 4D</span>
+    <span>Maps &copy; OpenStreetMap contributors · Narration made with ElevenLabs</span>
   </div>
 </footer>

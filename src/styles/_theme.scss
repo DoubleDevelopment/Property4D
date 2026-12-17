@@ -29,6 +29,23 @@
   --p4d-header-bg-strong: rgba(248, 247, 244, 0.95);
 
   --p4d-overlay: rgba(248, 247, 244, 0.30);
+
+  // Daylight gallery: limewash plaster walls, ink type, leaf gold
+  --p4d-bg: #F2EEE6;
+  --p4d-surface: #FAF8F3;
+  --p4d-text: #17150F;
+  --p4d-text-soft: #3A362C;
+  --p4d-text-muted: #77705F;
+  --p4d-border: rgba(23, 21, 15, 0.12);
+  --p4d-accent: #A47A1E;
+  --p4d-accent-strong: #7E5C10;
+
+  // Shared museum tokens
+  --p4d-hairline: rgba(23, 21, 15, 0.14);
+  --p4d-gold-leaf: linear-gradient(115deg, #7A5A16 0%, #C9A043 22%, #F6DE96 38%, #D9B158 52%, #8E6A1C 70%, #E8C977 88%, #A07A26 100%);
+  --p4d-gold-line: linear-gradient(90deg, transparent, #C9A043 18%, #F6DE96 50%, #C9A043 82%, transparent);
+  --p4d-plinth: #FFFFFF;
+  --p4d-grain-opacity: 0.05;
 }
 
 .theme-dark {
@@ -59,4 +76,21 @@
   --p4d-header-bg-strong: rgba(15, 17, 18, 0.92);
 
   --p4d-overlay: rgba(15, 17, 18, 0.30);
+
+  // Night gallery: lacquer black, bone type, leaf gold
+  --p4d-bg: #08080A;
+  --p4d-surface: #111112;
+  --p4d-surface-2: rgba(17, 17, 18, 0.72);
+  --p4d-text: #ECE5D3;
+  --p4d-text-soft: rgba(236, 229, 211, 0.80);
+  --p4d-text-muted: rgba(236, 229, 211, 0.52);
+  --p4d-border: rgba(236, 229, 211, 0.10);
+  --p4d-accent: #D8B45A;
+  --p4d-accent-strong: #F3D88C;
+  --p4d-on-accent: #0B0A08;
+  --p4d-hairline: rgba(236, 229, 211, 0.12);
+  --p4d-plinth: #0D0D0E;
+  --p4d-header-bg: rgba(8, 8, 10, 0.62);
+  --p4d-header-bg-strong: rgba(8, 8, 10, 0.9);
+  --p4d-grain-opacity: 0.07;
 }

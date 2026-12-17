@@ -1,38 +1,78 @@
 <div class="landing">
 
-  <!-- ================= HERO: molten gold liquid form ================= -->
-  <section class="hero">
-    <div class="hero-bg" aria-hidden="true">
-      <app-liquid-form [tintHue]="46" [tintAmount]="0.9" [metal]="1" [camera]="5.2" [morph]="1.15" [noiseScale]="1.05" [speed]="0.7" [mouseAmount]="0.2"></app-liquid-form>
-    </div>
-    <div class="hero-scrim" aria-hidden="true"></div>
+  <!-- ================= THE ATRIUM ================= -->
+  <section class="atrium">
+    <p4d-kintsugi-field class="atrium-field" tone="night" [repair]="0.42" [scale]="2.6" [seed]="7" aria-hidden="true"></p4d-kintsugi-field>
+    <div class="atrium-scrim" aria-hidden="true"></div>
 
-    <div class="hero-copy">
-      <p class="eyebrow reveal">South Africa's real estate, in three dimensions</p>
-      <h1 class="title" aria-label="Property 4D">
-        <span class="line"><span>Property</span></span>
-        <span class="line"><span class="gold">4D</span></span>
-      </h1>
-      <p class="tagline reveal">From orbit to your front door.</p>
-      <p class="lede reveal">Every listing is a point on a living globe — with the buildings, streets, hospitals, schools and market context around it — and every renovation is a golden seam in its story.</p>
-      <div class="cta-row reveal">
-        <a routerLink="/globe" class="btn btn-primary btn-large">
-          <span>Explore the Globe</span>
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </a>
-        <a routerLink="/properties" class="btn btn-ghost btn-large">Browse Listings</a>
-      </div>
-      <div class="hero-stats reveal">
-        <div><strong>{{ listingCount() }}</strong><span>Listings on the globe</span></div>
-        <div><strong>{{ provinceCount() }} of 9</strong><span>SA provinces</span></div>
-        <div><strong>{{ liveMarkets.length }} + {{ comingMarkets.length }}</strong><span>Markets live + coming</span></div>
-      </div>
-    </div>
+    <div class="atrium-frame">
+      <header class="atrium-top">
+        <span class="label">Nº 000 — The Atrium</span>
+        <span class="label hide-sm">A museum of South African places</span>
+      </header>
 
-    <div class="scroll-cue" aria-hidden="true"><span></span>Scroll</div>
+      <div class="atrium-copy">
+        <h1 class="title" aria-label="South Africa, on display">
+          <span class="line"><span>South Africa,</span></span>
+          <span class="line"><span><em class="gilt">on display.</em></span></span>
+        </h1>
+        <p class="lede reveal">Every home here is an exhibit: hung on a living globe, lit at street level, labelled with its value and its story. The cracks are part of it — renovations, new owners, new chapters — and we mend them in gold.</p>
+        <div class="cta-row reveal">
+          <a routerLink="/properties" class="btn btn-primary btn-large" p4dSound="chime">
+            Enter the collection <p4d-icon name="arrow" [size]="18" [seam]="false" />
+          </a>
+          <a routerLink="/globe" class="btn btn-secondary btn-large btn-on-dark" p4dSound>
+            <p4d-icon name="globe" [size]="18" /> The observatory
+          </a>
+        </div>
+      </div>
+
+      <footer class="atrium-foot reveal">
+        <dl class="wall-label">
+          <div><dt>On view</dt><dd>{{ listingCount() }} <small>pieces</small></dd></div>
+          <div><dt>Galleries</dt><dd>{{ provinceCount() }} <small>of 9 provinces</small></dd></div>
+          <div><dt>Wings</dt><dd>{{ liveMarkets.length }} <small>open · {{ comingMarkets.length }} being hung</small></dd></div>
+        </dl>
+        <button type="button" class="sound-invite" (click)="sound.toggle()" [class.on]="sound.enabled()">
+          <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          {{ sound.enabled() ? 'Sound on — the hall is open' : 'Enter with sound' }}
+        </button>
+      </footer>
+    </div>
   </section>
 
-  <!-- ================= THE DIVE: pinned, scroll-scrubbed planet ================= -->
+  <!-- ================= NOW SHOWING ================= -->
+  <section class="showing">
+    <div class="showing-head">
+      <div>
+        <span class="label" p4dReveal>Gallery I — Now showing</span>
+        <h2 p4dReveal="1">Pieces <em>on the wall</em></h2>
+      </div>
+      <div class="showing-nav">
+        <button type="button" class="round" (click)="scrollShowing(-1)" aria-label="Previous pieces" p4dSound><p4d-icon name="chevronL" [size]="20" /></button>
+        <button type="button" class="round" (click)="scrollShowing(1)" aria-label="Next pieces" p4dSound><p4d-icon name="chevronR" [size]="20" /></button>
+        <a routerLink="/properties" class="link-arrow">The full collection <p4d-icon name="arrow-up-right" [size]="16" /></a>
+      </div>
+    </div>
+
+    <div class="rail" #rail>
+      @for (p of featured(); track p.id; let i = $index) {
+        <a class="exhibit" [routerLink]="['/properties', p.id]" p4dSpotlight p4dSound [class.beam]="i === 0" [p4dReveal]="i">
+          <div class="mat">
+            <img [src]="p.images[0]" [alt]="p.title" loading="lazy" />
+          </div>
+          <div class="placard">
+            <span class="cat-no">{{ no(p, i) }}</span>
+            <h3>{{ p.title }}</h3>
+            <p class="medium">{{ p.location.city }} · <span class="cap">{{ p.type }}</span>@if (dims(p); as d) { · {{ d }} }</p>
+            <p class="value">{{ rand(p.price) }}</p>
+          </div>
+        </a>
+      }
+    </div>
+  </section>
+
+  <!-- ================= THE OBSERVATORY (scroll dive) ================= -->
   <section class="dive">
     <div class="dive-stage" aria-hidden="true">
       <app-globe-3d [markers]="heroMarkers()" [autoRotate]="false" [interactive]="false" [atmosphereEntryDistance]="1.1" (markerClick)="onMarkerClick($event)"></app-globe-3d>
@@ -40,76 +80,65 @@
     <div class="dive-vignette" aria-hidden="true"></div>
 
     <div class="dive-copy">
-      <p class="section-label">The four dimensions</p>
+      <span class="label">Gallery II — The observatory</span>
       <div class="dive-steps">
         @for (d of dimensions; track d.n) {
           <article class="dive-step">
-            <span class="dive-num">{{ d.n }}</span>
+            <span class="dive-num">{{ d.n }} / 04</span>
             <h2>{{ d.title }}</h2>
             <p>{{ d.copy }}</p>
           </article>
         }
       </div>
       <div class="dive-progress" aria-hidden="true"><span></span></div>
-      <p class="dive-hint">Keep scrolling to descend into South Africa</p>
+      <p class="dive-hint label">Keep scrolling to descend into South Africa</p>
     </div>
   </section>
 
-  <!-- ================= STREET LEVEL: real buildings ================= -->
+  <!-- ================= STREET LEVEL ================= -->
   <section class="street">
     <div class="street-scene" aria-hidden="true">
       <app-street-scene></app-street-scene>
     </div>
     <div class="street-copy">
-      <p class="section-label reveal">Street level</p>
-      <h2 class="reveal">The buildings are real.</h2>
-      <p class="reveal">Heights from OpenStreetMap, drawn in place. Fly into Sandton, Camps Bay or Umhlanga and the skyline is the skyline — not an illustration of one. Each listing sits in its actual block, with the hospitals, schools, police stations, parks and Gautrain stops around it listed with distances.</p>
-      <a routerLink="/globe" [queryParams]="{ focus: 'prop-001' }" class="btn btn-secondary reveal">Fly to Sandton →</a>
+      <span class="label" p4dReveal>Gallery III — Street level</span>
+      <h2 p4dReveal="1">The buildings <em>are real.</em></h2>
+      <p p4dReveal="2">Heights from OpenStreetMap, drawn in place. Fly into Sandton, Camps Bay or Umhlanga and the skyline is the skyline — not an illustration of one. Each piece sits in its actual block, with the hospitals, schools, police stations and parks around it.</p>
+      <a routerLink="/globe" [queryParams]="{ focus: 'prop-001' }" class="link-arrow" p4dReveal="3" p4dSound>Fly to Sandton <p4d-icon name="arrow-up-right" [size]="16" /></a>
     </div>
   </section>
 
-  <!-- ================= TOOLS ================= -->
-  <section class="section tools">
-    <div class="container">
-      <div class="section-header centered">
-        <span class="section-label reveal">Tools</span>
-        <h2 class="reveal">Built for buyers, investors and agents</h2>
-      </div>
-      <div class="tools-grid">
-        <a routerLink="/globe" class="tool-card card">
-          <div class="value-icon"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M9 21v-8h6v8M9 8h.01M15 8h.01M9 12h.01M15 12h.01"/></svg></div>
-          <h3>3D Globe Explorer</h3>
-          <p>From orbit to street level with real building heights. Every listing, every province, one round Earth.</p>
-          <span class="tool-link">Open the globe →</span>
+  <!-- ================= THE STUDY ================= -->
+  <section class="study">
+    <div class="study-head">
+      <span class="label" p4dReveal>Gallery IV — The study</span>
+      <h2 p4dReveal="1">Instruments for <em>looking closely</em></h2>
+    </div>
+    <div class="study-grid">
+      @for (t of instruments; track t.title; let i = $index) {
+        <a class="instrument" [routerLink]="t.link" p4dSpotlight p4dSound [p4dReveal]="i">
+          <span class="cat-no">{{ t.no }}</span>
+          <p4d-icon [name]="t.icon" [size]="34" [weight]="1" />
+          <h3>{{ t.title }}</h3>
+          <p>{{ t.copy }}</p>
+          <span class="link-arrow">{{ t.cta }} <p4d-icon name="arrow" [size]="16" [seam]="false" /></span>
         </a>
-        <a routerLink="/tools/feasibility" class="tool-card card">
-          <div class="value-icon"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h3M13 11h3M8 15h3M13 15h3M8 19h3M13 19h3"/></svg></div>
-          <h3>Feasibility Calculator</h3>
-          <p>Transfer duty, bond repayments, yields and a ten-year projection — in rand, on SARS brackets.</p>
-          <span class="tool-link">Run the numbers →</span>
-        </a>
-        <a routerLink="/auth/register" class="tool-card card">
-          <div class="value-icon"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div>
-          <h3>Agent Portal</h3>
-          <p>List a property with photos and coordinates, watch views come in, and manage viewing requests.</p>
-          <span class="tool-link">List a property →</span>
-        </a>
-      </div>
+      }
     </div>
   </section>
 
-  <!-- ================= MARKETS: network globe ================= -->
+  <!-- ================= WINGS (markets) ================= -->
   <section class="markets">
     <div class="markets-bg" aria-hidden="true">
-      <app-network-globe [speed]="0.8" [opacity]="0.55" [saturation]="0.6" [brightness]="0.9" [hue]="10"></app-network-globe>
+      <app-network-globe [speed]="0.8" [opacity]="0.5" [saturation]="0.5" [brightness]="0.85" [hue]="10"></app-network-globe>
     </div>
     <div class="markets-copy">
-      <p class="section-label reveal">Markets</p>
-      <h2 class="reveal">South Africa first. The rest of the map is already drawn.</h2>
-      <p class="reveal">One market is live today. Seven more sit on the globe as coming-soon dots — adding one is a single entry in the registry, not a rebuild.</p>
+      <span class="label" p4dReveal>The wings</span>
+      <h2 p4dReveal="1">South Africa first. <em>The rest of the map is already drawn.</em></h2>
+      <p p4dReveal="2">One wing is open today. Seven more are being hung — adding one is a single entry in the registry, not a rebuild.</p>
       <div class="market-chips">
         @for (c of liveMarkets; track c.code) {
-          <span class="market-chip is-live"><i></i>{{ c.name }}<em>Live</em></span>
+          <span class="market-chip is-live"><i></i>{{ c.name }}<em>Open</em></span>
         }
         @for (c of comingMarkets; track c.code) {
           <span class="market-chip"><i></i>{{ c.name }}</span>
@@ -118,30 +147,18 @@
     </div>
   </section>
 
-  <!-- ================= PHILOSOPHY ================= -->
-  <section class="section philosophy">
-    <div class="container-narrow">
-      <div class="seam-line" aria-hidden="true"></div>
-      <div class="philosophy-content centered">
-        <span class="section-label gold reveal">Our philosophy</span>
-        <h2 class="reveal">Kintsukuroi</h2>
-        <p class="text-xlarge text-editorial reveal">The Japanese art of repairing broken pottery with gold lacquer. The philosophy that fractures don't diminish value — they enhance it.</p>
-        <p class="text-large reveal">Every renovation, every change of ownership, every moment of transformation becomes a golden seam in the story of a place. Property 4D celebrates this evolution, making history visible and valuable.</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- ================= CTA ================= -->
-  <section class="section cta-final">
-    <div class="container-narrow">
-      <div class="cta-content centered">
-        <svg class="cta-icon reveal" viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 7.6H22l-6.2 4.5 2.4 7.6L12 17.2l-6.2 4.5 2.4-7.6L2 9.6h7.6z"/></svg>
-        <h2 class="reveal">Begin at the top of the world.</h2>
-        <p class="text-xlarge text-editorial reveal">Discover properties that tell stories worth preserving. Where every fracture becomes a golden seam.</p>
-        <div class="cta-actions reveal">
-          <a routerLink="/globe" class="btn btn-primary btn-large"><span>Enter Property 4D</span></a>
-          <a routerLink="/auth/register" class="btn btn-secondary btn-large">Create a free account</a>
-        </div>
+  <!-- ================= KINTSUKUROI ================= -->
+  <section class="mend">
+    <p4d-kintsugi-field class="mend-field" tone="night" [repair]="mendRepair" [scale]="4.2" [seed]="3" [glaze]="0.8" aria-hidden="true"></p4d-kintsugi-field>
+    <div class="mend-scrim" aria-hidden="true"></div>
+    <div class="mend-copy">
+      <span class="label" p4dReveal>The house philosophy</span>
+      <h2 p4dReveal="1"><em class="gilt">Kintsukuroi</em></h2>
+      <p class="mend-lede" p4dReveal="2">The Japanese art of mending broken pottery with gold. The break isn't hidden — it becomes the most valuable line in the piece.</p>
+      <p p4dReveal="3">A renovation, a new owner, a hard decade: every place carries its seams. We show them, date them and value them.</p>
+      <div class="cta-row centered" p4dReveal="4">
+        <a routerLink="/properties" class="btn btn-primary btn-large" p4dSound="chime">Enter the collection</a>
+        <a routerLink="/auth/register" class="btn btn-secondary btn-large btn-on-dark" p4dSound>Become a member</a>
       </div>
     </div>
   </section>

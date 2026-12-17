@@ -1,89 +1,146 @@
-<div class="property-detail">
+<div class="pd">
   @if (isLoading()) {
-    <div class="loading"><p>Loading property...</p></div>
+    <div class="container pd-loading">
+      <div class="sk sk-gallery"></div>
+      <div class="sk sk-line w60"></div>
+      <div class="sk sk-line w40"></div>
+    </div>
+  } @else if (notFound()) {
+    <div class="container pd-missing">
+      <h1>This listing isn't here</h1>
+      <p>It may have been sold or taken down.</p>
+      <a routerLink="/properties" class="btn btn-primary">Browse listings</a>
+    </div>
   } @else {
   @if (property(); as p) {
     <div class="container">
-      <a routerLink="/properties" class="back-link btn btn-ghost">← Back to Listings</a>
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <a routerLink="/properties">Listings</a><span>/</span>
+        <a routerLink="/properties" [queryParams]="{ q: p.location.province }">{{ p.location.province }}</a><span>/</span>
+        <span class="here">{{ p.location.city }}</span>
+      </nav>
 
-      <div class="property-hero fade-in">
-        <div class="hero-image">
-          @if (p.images.length > 0) {
-            <img [src]="p.images[selectedImageIndex()]" [alt]="p.title" />
-          } @else {
-            <div class="hero-placeholder">No photos yet</div>
+      <!-- ===== Photos (or the 3D block when there are none) ===== -->
+      <section class="gallery fade-in" [attr.data-count]="p.images.length > 2 ? 3 : p.images.length">
+        @if (p.images.length > 0) {
+          <button type="button" class="shot shot-main" (click)="openPhoto(0)" aria-label="Open photo 1">
+            <img [src]="p.images[0]" [alt]="p.title" />
+          </button>
+          @for (img of p.images.slice(1, 3); track $index) {
+            <button type="button" class="shot shot-side" (click)="openPhoto($index + 1)" [attr.aria-label]="'Open photo ' + ($index + 2)">
+              <img [src]="img" [alt]="p.title + ' photo ' + ($index + 2)" loading="lazy" />
+              @if ($index === 1 && p.images.length > 3) { <span class="more">+{{ p.images.length - 3 }}</span> }
+            </button>
           }
-          <div class="hero-badges">
-            <span class="badge type">{{ p.type }}</span>
-            <span class="badge status" [attr.data-status]="p.status">{{ p.status }}</span>
-          </div>
-        </div>
-        @if (p.images.length > 1) {
-          <div class="image-thumbnails">
-            @for (image of p.images; track $index) {
-              <button class="thumbnail" [class.active]="selectedImageIndex() === $index" (click)="selectImage($index)">
-                <img [src]="image" [alt]="'Image ' + ($index + 1)" />
-              </button>
-            }
+          @if (p.images.length > 1) {
+            <button type="button" class="all-photos" (click)="openPhoto(0)">
+              <p4d-icon name="grid" [size]="15" />
+              Show all {{ p.images.length }} photos
+            </button>
+          }
+        } @else {
+          <div class="shot shot-main shot-scene">
+            <app-street-scene [lat]="p.coordinates.lat" [lng]="p.coordinates.lng" [zoom]="16" [pitch]="60" [orbitDegPerSec]="1.6" />
+            <span class="pin" aria-hidden="true"></span>
+            <span class="scene-note">No photos yet: this is the block, drawn from OpenStreetMap</span>
           </div>
         }
-      </div>
+        <div class="badges">
+          <span class="badge">{{ p.type }}</span>
+          <span class="badge status" [attr.data-status]="p.status">{{ p.status }}</span>
+          @if (isSample()) { <span class="badge sample" title="A demonstration listing, not a property on the market">Sample listing</span> }
+        </div>
+      </section>
 
-      <div class="property-content slide-up">
-        <div class="content-main">
-          <header class="property-header">
+      <div class="pd-body">
+        <main class="pd-main">
+          <!-- ===== Title ===== -->
+          <header class="pd-head slide-up">
+            <p class="eyebrow"><span class="cat-no">{{ catNo() }}</span> — {{ p.type }} · {{ p.location.city }}</p>
             <h1>{{ p.title }}</h1>
-            <p class="property-location text-large text-muted">
+            <p class="address">
+              <p4d-icon name="pin" [size]="16" />
               {{ p.location.address }}, {{ p.location.city }}, {{ p.location.province }}
             </p>
-            <div class="price-row">
-              <p class="property-price text-gold">{{ formatPrice(p.price, p.currency) }}</p>
-              <span class="views" title="Views on Property4D">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
-                {{ views() }} {{ views() === 1 ? 'view' : 'views' }}
-              </span>
+            <div class="price-line">
+              <span class="price">{{ formatPrice(p.price, p.currency) }}</span>
+              @if (perSqm(); as psm) { <span class="psm">{{ psm }}</span> }
             </div>
-            <div class="action-row">
-              <a class="btn btn-primary" [routerLink]="['/globe']" [queryParams]="{ focus: p.id }">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
-                View on Globe
+            @if (keyFacts().length) {
+              <ul class="facts">
+                @for (k of keyFacts(); track k.name) {
+                  <li><strong>{{ k.value }}</strong><span>{{ k.name }}</span></li>
+                }
+              </ul>
+            }
+            @if (hasGuide()) {
+              <button type="button" class="guide" (click)="sound.toggleGuide(p.id)" [class.playing]="guidePlaying()"
+                      [attr.aria-label]="guidePlaying() ? 'Pause the audio guide' : 'Play the audio guide'">
+                <span class="guide-ring" [style.--p]="guideProgress()">
+                  <p4d-icon [name]="guidePlaying() ? 'pause' : 'play'" [size]="18" />
+                </span>
+                <span class="guide-text">
+                  <span class="label">Audio guide · {{ catNo() }}</span>
+                  <span>{{ guidePlaying() ? 'The curator is speaking…' : 'Hear this piece described' }}</span>
+                </span>
+                <span class="guide-wave" aria-hidden="true">@for (b of bars; track $index) {<i [style.--h]="b"></i>}</span>
+              </button>
+            }
+            <div class="actions">
+              <a class="btn btn-primary" [routerLink]="['/globe']" [queryParams]="{ focus: p.id }" p4dSound="chime">
+                <p4d-icon name="globe" [size]="17" [seam]="false" />
+                Fly in on the globe
               </a>
-              <a class="btn btn-secondary" routerLink="/tools/feasibility" [queryParams]="{ price: p.price }">Run the numbers</a>
+              <a class="btn btn-secondary" routerLink="/tools/feasibility" [queryParams]="{ price: p.price }" p4dSound>
+                <p4d-icon name="calculator" [size]="17" /> Appraise it
+              </a>
+              <button type="button" class="btn btn-ghost" (click)="share()" p4dSound>
+                <p4d-icon name="share" [size]="17" /> {{ copied() ? 'Link copied' : 'Share' }}
+              </button>
             </div>
           </header>
 
-          <section class="property-section seam">
-            <h2>Description</h2>
-            <p class="text-editorial">{{ p.description }}</p>
+          <section class="block">
+            <span class="label">Wall text</span>
+            <h2>About this <em>piece</em></h2>
+            <p class="lead">{{ p.description }}</p>
+            @if (otherFeatures().length) {
+              <ul class="features">
+                @for (f of otherFeatures(); track f.name) {
+                  <li><span>{{ f.name }}</span><strong>{{ f.value }}</strong></li>
+                }
+              </ul>
+            }
           </section>
 
-          <section class="property-section seam">
-            <h2>Features</h2>
-            <div class="features-grid">
-              @for (feature of p.features; track feature.name) {
-                <div class="feature-item"><strong>{{ feature.name }}</strong><span>{{ feature.value }}</span></div>
-              }
-            </div>
-          </section>
+          <!-- ===== The block in 3D ===== -->
+          @if (p.images.length > 0) {
+            <section class="block">
+              <span class="label">In situ</span>
+              <h2>The <em>block</em></h2>
+              <p class="sub">The street around it in 3D, with real building heights from OpenStreetMap.</p>
+              <div class="scene-frame">
+                <app-street-scene [lat]="p.coordinates.lat" [lng]="p.coordinates.lng" [zoom]="16" [pitch]="60" [orbitDegPerSec]="1.6" />
+                <span class="pin" aria-hidden="true"></span>
+                <a class="scene-cta" [routerLink]="['/globe']" [queryParams]="{ focus: p.id }">Explore it on the globe →</a>
+              </div>
+            </section>
+          }
 
           <!-- ===== Market context ===== -->
           @if (area().city || area().province) {
-            <section class="property-section seam">
-              <h2>Market context</h2>
+            <section class="block">
+              <span class="label">Valuation</span>
+              <h2>Market <em>context</em></h2>
               <div class="market-grid">
                 @for (a of [area().city, area().province]; track a?.label) {
                   @if (a) {
                     <div class="market-card">
-                      <div class="market-head">
-                        <span class="scope">{{ a.scope }}</span>
-                        <strong>{{ a.label }}</strong>
-                      </div>
+                      <div class="market-head"><span class="scope">{{ a.scope }}</span><strong>{{ a.label }}</strong></div>
                       <dl>
                         <div><dt>Median asking</dt><dd>{{ compact(a.medianPrice) }}</dd></div>
                         <div><dt>Range</dt><dd>{{ compact(a.minPrice) }} – {{ compact(a.maxPrice) }}</dd></div>
-                        @if (a.medianPricePerSqm) {
-                          <div><dt>Median per m²</dt><dd>{{ formatPrice(a.medianPricePerSqm) }}</dd></div>
-                        }
+                        @if (a.medianPricePerSqm) { <div><dt>Median per m²</dt><dd>{{ formatPrice(a.medianPricePerSqm) }}</dd></div> }
                         <div><dt>Mix</dt><dd>@for (m of a.typeMix; track m.type) {<span class="chip">{{ m.count }} {{ m.type }}</span>}</dd></div>
                       </dl>
                       <p class="basis">Based on {{ a.listings }} listings on Property4D</p>
@@ -101,16 +158,22 @@
           }
 
           <!-- ===== Neighbourhood ===== -->
-          <section class="property-section seam">
-            <h2>In the area</h2>
+          <section class="block">
+            <span class="label">Surroundings</span>
+            <h2>In the <em>area</em></h2>
             @if (reportLoading()) {
-              <p class="text-muted">Looking around the neighbourhood…</p>
+              <div class="places-grid">
+                @for (i of [1, 2, 3]; track i) { <div class="sk sk-card"></div> }
+              </div>
             } @else {
             @if (report(); as r) {
               @if (r.source === 'unavailable') {
-                <p class="text-muted">Neighbourhood data is temporarily unavailable — the map service didn't answer. Try again in a minute.</p>
+                <div class="notice">
+                  <p>The map service didn't answer, so the hospitals, schools and police stations around this listing can't be shown right now.</p>
+                  <button type="button" class="btn btn-secondary" (click)="loadNeighbourhood(p)">Try again</button>
+                </div>
               } @else if (placeGroups().length === 0) {
-                <p class="text-muted">Nothing mapped within 5 km yet.</p>
+                <p class="sub">Nothing mapped within 5 km yet.</p>
               } @else {
                 <div class="places-grid">
                   @for (g of placeGroups(); track g.cat) {
@@ -124,56 +187,72 @@
                     </div>
                   }
                 </div>
-                <div class="security-note">
-                  <strong>Security.</strong> Nearest police stations are listed above from OpenStreetMap. Precinct-level crime statistics (SAPS) aren't connected yet — that's a data feed we still need to wire in, not something to guess at.
-                </div>
-                <p class="basis">Places within 5 km, from OpenStreetMap contributors.</p>
+                <p class="basis">Places within 5 km, from OpenStreetMap contributors. Precinct crime statistics (SAPS) aren't connected yet.</p>
               }
             }
             }
           </section>
 
           @if (p.timeline.length > 0) {
-            <section class="property-section seam">
-              <h2>Timeline (4D)</h2>
-              <div class="timeline">
+            <section class="block">
+              <span class="label">Provenance</span>
+              <h2>Its <em>story</em></h2>
+              <ol class="timeline">
                 @for (event of p.timeline; track event.date) {
-                  <div class="timeline-item">
-                    <div class="timeline-marker"></div>
-                    <div class="timeline-content">
-                      <h4>{{ event.phase }}</h4>
-                      <p class="text-small text-muted">{{ event.date | date }}</p>
-                      <p>{{ event.description }}</p>
-                    </div>
-                  </div>
+                  <li>
+                    <time>{{ event.date | date: 'MMM y' }}</time>
+                    <strong>{{ event.phase }}</strong>
+                    <p>{{ event.description }}</p>
+                  </li>
                 }
-              </div>
+              </ol>
             </section>
           }
-        </div>
+        </main>
 
-        <aside class="content-sidebar">
-          <div class="card viewing-card">
-            <h3>Book a viewing</h3>
+        <!-- ===== Viewing ===== -->
+        <aside class="pd-side">
+          <div class="side-card">
+            <div class="side-price">
+              <span>{{ formatPrice(p.price, p.currency) }}</span>
+              <em>{{ views() }} {{ views() === 1 ? 'view' : 'views' }}</em>
+            </div>
             @if (viewingSent()) {
               <div class="sent">
                 <strong>Request sent.</strong>
                 <p>The listing agent will confirm a time by email.</p>
               </div>
             } @else {
-              <p class="text-small text-muted">Pick a day that suits you and the agent will confirm.</p>
+              <span class="label">Private viewing</span>
+              <h3>Book a <em>visit</em></h3>
               @if (viewingError()) { <p class="form-error">{{ viewingError() }}</p> }
-              <label><span>Name</span><input type="text" [value]="viewing().name" (input)="updateViewing('name', $any($event.target).value)"></label>
-              <label><span>Email</span><input type="email" [value]="viewing().email" (input)="updateViewing('email', $any($event.target).value)"></label>
-              <label><span>Phone</span><input type="tel" [value]="viewing().phone" (input)="updateViewing('phone', $any($event.target).value)"></label>
-              <label><span>Preferred date</span><input type="date" [value]="viewing().preferredDate" (input)="updateViewing('preferredDate', $any($event.target).value)"></label>
-              <label><span>Message</span><textarea rows="3" [value]="viewing().message" (input)="updateViewing('message', $any($event.target).value)"></textarea></label>
-              <button class="btn btn-primary btn-full" (click)="submitViewing()">Request viewing</button>
+              <label><span>Name</span><input type="text" autocomplete="name" [value]="viewing().name" (input)="updateViewing('name', $any($event.target).value)"></label>
+              <label><span>Email</span><input type="email" autocomplete="email" [value]="viewing().email" (input)="updateViewing('email', $any($event.target).value)"></label>
+              <div class="two">
+                <label><span>Phone</span><input type="tel" autocomplete="tel" [value]="viewing().phone" (input)="updateViewing('phone', $any($event.target).value)"></label>
+                <label><span>Date</span><input type="date" [min]="today" [value]="viewing().preferredDate" (input)="updateViewing('preferredDate', $any($event.target).value)"></label>
+              </div>
+              <label><span>Message</span><textarea rows="3" placeholder="Anything the agent should know" [value]="viewing().message" (input)="updateViewing('message', $any($event.target).value)"></textarea></label>
+              <button type="button" class="btn btn-primary btn-full" (click)="submitViewing()">Request a viewing</button>
+              <p class="fine">The agent confirms a time by email.</p>
             }
           </div>
         </aside>
       </div>
     </div>
+
+    <!-- ===== Photo viewer ===== -->
+    @if (lightbox() !== null) {
+      <div class="lightbox" role="dialog" aria-modal="true" aria-label="Photos" (click)="closePhoto()">
+        <button type="button" class="lb-close" (click)="closePhoto()" aria-label="Close"><p4d-icon name="close" [size]="22" /></button>
+        @if (p.images.length > 1) {
+          <button type="button" class="lb-nav prev" (click)="$event.stopPropagation(); stepPhoto(-1)" aria-label="Previous photo"><p4d-icon name="chevronL" [size]="26" /></button>
+          <button type="button" class="lb-nav next" (click)="$event.stopPropagation(); stepPhoto(1)" aria-label="Next photo"><p4d-icon name="chevronR" [size]="26" /></button>
+        }
+        <img [src]="p.images[lightbox()!]" [alt]="p.title" (click)="$event.stopPropagation()" />
+        <span class="lb-count">{{ lightbox()! + 1 }} / {{ p.images.length }}</span>
+      </div>
+    }
   }
   }
 </div>

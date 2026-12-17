@@ -1,53 +1,26 @@
 @import '../../../styles/variables';
 @import '../../../styles/mixins';
 
-.footer {
-  border-top: 1px solid var(--p4d-border);
-  background: var(--p4d-bg);
-  padding: $spacing-md 0;
-  margin-top: auto;
+.footer { margin-top: auto; background: var(--p4d-bg); color: var(--p4d-text); }
+.inner {
+  display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 3rem;
+  padding: 4.5rem clamp(1.5rem, 5vw, 5rem) 3rem;
+  @media (max-width: $breakpoint-tablet) { grid-template-columns: 1fr; gap: 2.25rem; }
 }
-
-.footer-inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: $spacing-sm;
+.sign {
+  .word { font-family: $font-serif; font-size: clamp(2.4rem, 5vw, 3.6rem); line-height: 1; letter-spacing: -0.02em; em { font-style: italic; color: var(--p4d-accent); } }
+  p { margin: 1rem 0 0; max-width: 40ch; color: var(--p4d-text-muted); line-height: 1.7; }
 }
-
-.footer-brand {
-  .brand-title {
-    font-family: $font-serif;
-    font-size: 0.95rem;
-    font-weight: 500;
-    color: var(--p4d-text);
-  }
-
-  .brand-tagline {
-    display: none;
+.plan {
+  display: flex; flex-direction: column; gap: 0.55rem;
+  .label { margin-bottom: 0.5rem; }
+  a { display: inline-flex; gap: 0.6rem; align-items: baseline; color: var(--p4d-text-soft); font-size: 0.95rem;
+    span { font-family: $font-mono; font-size: 0.62rem; color: var(--p4d-text-muted); }
+    &:hover { color: var(--p4d-accent); }
   }
 }
-
-.footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-
-  a {
-    color: var(--p4d-text-soft);
-    padding: 4px 8px;
-    border-radius: $border-radius-sm;
-    font-size: 0.8rem;
-    @include calm-transition;
-
-    &:hover {
-      color: var(--p4d-accent);
-    }
-  }
-}
-
-.footer-meta {
-  font-size: 0.75rem;
-  color: var(--p4d-text-muted);
+.colophon {
+  display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+  padding: 1.25rem clamp(1.5rem, 5vw, 5rem); border-top: 1px solid var(--p4d-hairline);
+  font-family: $font-mono; font-size: 0.64rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--p4d-text-muted);
 }

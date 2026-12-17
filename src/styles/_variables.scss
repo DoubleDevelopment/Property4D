@@ -10,9 +10,11 @@ $color-graphite-lighter: #6B6B6B;
 $color-ocean-deep: #A6BFE0;
 $color-ocean-light: #BFD1E8;
 
-$font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+$font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 $font-primary: $font-sans;
-$font-serif: 'Cormorant Garamond', Georgia, serif;
+$font-serif: 'Bodoni Moda', 'Didot', 'Bodoni 72', Georgia, serif;
+$font-mono: 'Geist Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+$ease-museum: cubic-bezier(0.22, 1, 0.36, 1);
 
 $spacing-xs: 0.5rem;
 $spacing-sm: 1rem;

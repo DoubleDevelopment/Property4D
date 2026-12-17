@@ -1,14 +1,19 @@
-import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild, computed, inject } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild, ViewChildren, QueryList, computed, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Globe3dComponent, Globe3dMarker } from '@shared/globe-3d/globe-3d.component';
-import { LiquidFormComponent } from '@shared/effects/liquid-form/liquid-form.component';
 import { NetworkGlobeComponent } from '@shared/effects/network-globe/network-globe.component';
 import { StreetSceneComponent } from '@shared/street-scene/street-scene.component';
+import { KintsugiFieldComponent } from '@shared/museum/kintsugi-field.component';
+import { IconComponent } from '@shared/museum/icon.component';
+import { RevealDirective, SoundCueDirective, SpotlightDirective } from '@shared/museum/museum.directives';
+import { SoundService } from '@shared/museum/sound.service';
+import { catalogueNo, compactRand, dimensions } from '@shared/museum/catalogue';
 import { COUNTRIES } from '@core/services/globe.service';
 import { PropertyService } from '@core/services/property.service';
+import { Property } from '@core/models/property.models';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -18,7 +23,8 @@ const DIVE_TARGET = { lat: -28.48, lng: 24.99 };
 @Component({
   selector: 'app-landing',
   standalone: true,
-  imports: [CommonModule, RouterLink, Globe3dComponent, LiquidFormComponent, NetworkGlobeComponent, StreetSceneComponent],
+  imports: [CommonModule, RouterLink, Globe3dComponent, NetworkGlobeComponent, StreetSceneComponent,
+    KintsugiFieldComponent, IconComponent, RevealDirective, SpotlightDirective, SoundCueDirective],
   templateUrl: './landing.component.html',
   styleUrl: './landing.component.scss'
 })
@@ -27,17 +33,28 @@ export class LandingComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly properties = inject(PropertyService);
   private readonly zone = inject(NgZone);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  readonly sound = inject(SoundService);
 
   @ViewChild(Globe3dComponent) globe?: Globe3dComponent;
+  @ViewChildren(KintsugiFieldComponent) fields?: QueryList<KintsugiFieldComponent>;
+  @ViewChild('rail') rail?: ElementRef<HTMLElement>;
 
   readonly liveMarkets = COUNTRIES.filter(c => c.status === 'live');
   readonly comingMarkets = COUNTRIES.filter(c => c.status === 'coming-soon');
+  /** The Kintsukuroi field starts mostly broken; scrolling through the section mends it. */
+  mendRepair = 0.12;
 
   readonly dimensions = [
-    { n: '01', title: 'Space', copy: 'Start in orbit. Land on a street. Every listing is a point on one round Earth, with the buildings, roads and neighbourhood drawn around it.' },
-    { n: '02', title: 'Time', copy: 'Development phases, ownership changes, renovations — a property\'s history laid out as a timeline, not a footnote.' },
-    { n: '03', title: 'Value', copy: 'Median prices for the suburb and province, price per square metre, where a listing sits in the spread — computed, not asserted.' },
-    { n: '04', title: 'Experience', copy: 'Slow transitions, editorial type, and the calm of a place that expects you to look closely.' }
+    { n: '01', title: 'Space', copy: 'Start in orbit. Land on a street. Every piece hangs on one round Earth, with the buildings, roads and neighbourhood drawn around it.' },
+    { n: '02', title: 'Time', copy: 'Development phases, owners, renovations — a property\'s provenance laid out as a timeline, not a footnote.' },
+    { n: '03', title: 'Value', copy: 'Median prices for the suburb and province, price per square metre, where a piece sits in the spread — computed, not asserted.' },
+    { n: '04', title: 'Experience', copy: 'Slow transitions, formal type, a quiet hall — the calm of a place that expects you to look closely.' }
+  ];
+
+  readonly instruments = [
+    { no: 'Instrument 01', icon: 'globe', title: 'The observatory', copy: 'From orbit to street level with real building heights. Every piece, every province, one round Earth.', cta: 'Open the globe', link: '/globe' },
+    { no: 'Instrument 02', icon: 'calculator', title: 'The appraisal desk', copy: 'Transfer duty, bond repayments, yields and a ten-year projection — in rand, on SARS brackets.', cta: 'Run the numbers', link: '/tools/feasibility' },
+    { no: 'Instrument 03', icon: 'layers', title: 'The curator\'s office', copy: 'Hang a property: photos, coordinates and its story. Watch the visits come in and answer viewing requests.', cta: 'List a property', link: '/auth/register' }
   ];
 
   readonly heroMarkers = computed<Globe3dMarker[]>(() => [
@@ -47,6 +64,15 @@ export class LandingComponent implements OnInit, AfterViewInit, OnDestroy {
 
   readonly listingCount = computed(() => this.properties.properties$().length);
   readonly provinceCount = computed(() => new Set(this.properties.properties$().map(p => p.location.province)).size);
+  /** Pieces with a photo, most valuable first: the room's opening wall. */
+  readonly featured = computed(() => this.properties.properties$()
+    .filter(p => p.images.length > 0 && p.status !== 'sold')
+    .sort((a, b) => b.price - a.price)
+    .slice(0, 8));
+
+  readonly no = catalogueNo;
+  readonly dims = dimensions;
+  readonly rand = compactRand;
 
   private ctx?: gsap.Context;
 
@@ -61,26 +87,40 @@ export class LandingComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  scrollShowing(dir: number): void {
+    const el = this.rail?.nativeElement;
+    if (!el) return;
+    const card = el.querySelector<HTMLElement>('.exhibit');
+    el.scrollBy({ left: dir * ((card?.offsetWidth ?? 360) + 32) * 2, behavior: 'smooth' });
+  }
+
   private buildTimelines(): void {
     const root = this.host.nativeElement;
     const q = gsap.utils.selector(root);
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const [atriumField, mendField] = this.fields?.toArray() ?? [];
 
     if (reducedMotion) {
       this.globe?.setDive(0.55, DIVE_TARGET.lat, DIVE_TARGET.lng);
       root.querySelector('.dive-step')?.classList.add('is-active');
+      if (mendField) mendField.repair = 1;
       return;
     }
 
-    // --- Hero entrance ---
-    gsap.timeline({ defaults: { ease: 'power3.out' } })
-      .from(q('.title .line > span'), { yPercent: 110, duration: 1.1, stagger: 0.12 }, 0.2)
-      .from(q('.hero .reveal'), { y: 28, opacity: 0, duration: 0.9, stagger: 0.1 }, 0.6);
+    // --- Atrium entrance: the title rises out of its line, the gold starts to flow ---
+    gsap.timeline({ defaults: { ease: 'expo.out' } })
+      .from(q('.title .line > span'), { yPercent: 115, duration: 1.6, stagger: 0.14 }, 0.25)
+      .from(q('.atrium .reveal'), { y: 24, opacity: 0, filter: 'blur(8px)', duration: 1.3, stagger: 0.12 }, 0.8)
+      .from(q('.atrium-top'), { opacity: 0, duration: 1.2 }, 0.4);
 
-    // --- Hero parallax out ---
-    gsap.to(q('.hero-copy'), {
-      yPercent: -18, opacity: 0, ease: 'none',
-      scrollTrigger: { trigger: q('.hero')[0], start: 'top top', end: 'bottom top', scrub: true }
+    // --- Scrolling out of the atrium mends the floor ---
+    ScrollTrigger.create({
+      trigger: q('.atrium')[0], start: 'top top', end: 'bottom top', scrub: true,
+      onUpdate: self => { if (atriumField) atriumField.repair = 0.42 + self.progress * 0.6; }
+    });
+    gsap.to(q('.atrium-copy'), {
+      yPercent: -14, opacity: 0, ease: 'none',
+      scrollTrigger: { trigger: q('.atrium')[0], start: 'top top', end: 'bottom top', scrub: true }
     });
 
     // --- The dive: pinned, scrubbed ---
@@ -100,13 +140,13 @@ export class LandingComponent implements OnInit, AfterViewInit, OnDestroy {
       }
     });
 
-    // --- Reveals ---
-    q('.reveal').filter(el => !el.closest('.hero')).forEach(el => {
-      gsap.from(el, { y: 40, opacity: 0, duration: 1, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 85%', once: true } });
+    // --- Kintsukuroi: the break is mended as you read about it ---
+    ScrollTrigger.create({
+      trigger: q('.mend')[0], start: 'top 85%', end: 'center center', scrub: true,
+      onUpdate: self => { if (mendField) mendField.repair = 0.12 + self.progress * 0.95; }
     });
-    gsap.from(q('.tool-card'), { y: 50, opacity: 0, duration: 0.9, stagger: 0.12, ease: 'power3.out', scrollTrigger: { trigger: q('.tools-grid')[0], start: 'top 80%', once: true } });
+
     gsap.from(q('.market-chip'), { scale: 0.85, opacity: 0, duration: 0.6, stagger: 0.06, ease: 'back.out(1.6)', scrollTrigger: { trigger: q('.markets')[0], start: 'top 70%', once: true } });
-    gsap.from(q('.seam-line'), { scaleX: 0, transformOrigin: 'left center', duration: 1.6, ease: 'power2.inOut', scrollTrigger: { trigger: q('.philosophy')[0], start: 'top 70%', once: true } });
   }
 
   onMarkerClick(m: Globe3dMarker): void {

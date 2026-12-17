@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, catchError, map, of, shareReplay } from 'rxjs';
+import { Observable, catchError, map, of, shareReplay, timeout } from 'rxjs';
 
 export type PlaceCategory = 'hospital' | 'police' | 'school' | 'park' | 'attraction' | 'shopping' | 'transit';
 
@@ -21,7 +21,15 @@ export interface NeighbourhoodReport {
   source: 'osm' | 'unavailable';
 }
 
-const OVERPASS = 'https://overpass-api.de/api/interpreter';
+/**
+ * Public Overpass servers, tried in order until one gives real JSON. The main one is often busy (hangs or 429/504);
+ * mirrors come and go (Dec 2026: mail.ru answered, private.coffee and kumi returned HTML error pages).
+ */
+const OVERPASS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter'
+];
 const RADIUS_M = 5000;
 const CACHE_PREFIX = 'property4d_nbhd_';
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
@@ -67,9 +75,14 @@ export class NeighbourhoodService {
 );
 out center 120;`;
 
-    const req = this.http.post<any>(OVERPASS, 'data=' + encodeURIComponent(query), {
+    const ask = (url: string) => this.http.post<any>(url, 'data=' + encodeURIComponent(query), {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-    }).pipe(
+    }).pipe(timeout(12_000)); // a busy server can hang for a minute; move on instead
+    // An HTML error page fails the JSON parse, so it falls through to the next server like any other error
+    const req = OVERPASS.slice(1).reduce<Observable<any>>(
+      (chain, url) => chain.pipe(catchError(() => ask(url))),
+      ask(OVERPASS[0])
+    ).pipe(
       map(res => this.toReport(lat, lng, res?.elements ?? [])),
       catchError(() => of(this.emptyReport(lat, lng, 'unavailable'))),
       map(report => { if (report.source === 'osm') this.writeCache(key, report); this.inflight.delete(key); return report; }),

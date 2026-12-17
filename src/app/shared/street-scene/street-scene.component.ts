@@ -41,7 +41,7 @@ export class StreetSceneComponent implements AfterViewInit, OnDestroy {
         sources: {
           openfreemap: { type: 'vector', url: 'https://tiles.openfreemap.org/planet', attribution: '© OpenMapTiles © OpenStreetMap contributors' }
         },
-        glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
+        glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
         layers: [
           { id: 'bg', type: 'background', paint: { 'background-color': '#0b0d12' } },
           { id: 'landuse', type: 'fill', source: 'openfreemap', 'source-layer': 'landuse', paint: { 'fill-color': '#0f1219', 'fill-opacity': 0.6 } },
@@ -64,7 +64,7 @@ export class StreetSceneComponent implements AfterViewInit, OnDestroy {
               'fill-extrusion-vertical-gradient': true
             } },
           { id: 'road-names', type: 'symbol', source: 'openfreemap', 'source-layer': 'transportation_name', minzoom: 15,
-            layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']], 'text-font': ['Open Sans Regular'], 'text-size': 11, 'text-letter-spacing': 0.05 },
+            layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-letter-spacing': 0.05 },
             paint: { 'text-color': '#9a8b64', 'text-halo-color': '#080c14', 'text-halo-width': 1.2 } }
         ]
       },

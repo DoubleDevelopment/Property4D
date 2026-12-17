@@ -89,7 +89,10 @@ export class Globe3dComponent implements AfterViewInit, OnDestroy {
   private _markers: Globe3dMarker[] = [];
 
   @Input() autoRotate = true;
-  @Input() autoRotateSpeed = 0.15; // radians per second
+  @Input() autoRotateSpeed = 0.15; // radians per second (clouds drift at this pace)
+  /** The place the globe opens on and keeps in view while idle (South Africa, the flagship market). */
+  @Input() focusLat = -29;
+  @Input() focusLng = 25;
 
   /**
    * When false, OrbitControls are disabled so the page can scroll over the
@@ -138,6 +141,10 @@ export class Globe3dComponent implements AfterViewInit, OnDestroy {
   private lastTimeMs = 0;
   private isInitialized = false;
   private userInteracting = false;
+  /** Earth's Y rotation that puts the focus longitude in front of the camera. */
+  private baseRotY = 0;
+  /** Idle sway clock: only runs while nobody is dragging, so the sway never jumps. */
+  private swayTime = 0;
   private atmosphereEntryFired = false;
 
   private static readonly EARTH_RADIUS = 1;
@@ -153,9 +160,16 @@ export class Globe3dComponent implements AfterViewInit, OnDestroy {
     this.rebuildMarkers();
     this.isInitialized = true;
     this.startRenderLoop();
+    // The frame can change size without the window resizing (layout settling, a page transition, a panel opening):
+    // without this the globe keeps its first aspect ratio and draws as an oval.
+    this.resizeObserver = new ResizeObserver(() => this.onResize());
+    this.resizeObserver.observe(this.hostRef.nativeElement);
   }
 
+  private resizeObserver?: ResizeObserver;
+
   ngOnDestroy(): void {
+    this.resizeObserver?.disconnect();
     cancelAnimationFrame(this.animationId);
     this.renderer?.dispose();
     this.controls?.dispose();
@@ -177,7 +191,9 @@ export class Globe3dComponent implements AfterViewInit, OnDestroy {
     this.scene = new THREE.Scene();
 
     this.camera = new THREE.PerspectiveCamera(45, w / h, 0.01, 1000);
-    this.camera.position.set(0, 0.4, 3.2);
+    // Look from a little south of the equator so the focus (SA, ~29°S) sits mid-screen, not low on the disc
+    const elev = THREE.MathUtils.degToRad(Math.max(-35, Math.min(35, this.focusLat * 0.6)));
+    this.camera.position.set(0, 3.2 * Math.sin(elev), 3.2 * Math.cos(elev));
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvasRef.nativeElement,
@@ -201,7 +217,11 @@ export class Globe3dComponent implements AfterViewInit, OnDestroy {
 
     const geometry = new THREE.SphereGeometry(Globe3dComponent.EARTH_RADIUS, 96, 96);
     this.earth = new THREE.Mesh(geometry, placeholderMaterial);
-    this.earth.rotation.y = -Math.PI / 2; // roughly face Africa
+    // Face the focus market exactly (it used to be -PI/2, ~25° off SA, then the spin carried it away)
+    const p = this.latLngToVector3(0, this.focusLng, 1);
+    this.baseRotY = -Math.atan2(p.x, p.z);
+    this.earth.rotation.y = this.baseRotY;
+    this.markerGroup.rotation.y = this.baseRotY;
     this.scene.add(this.earth);
 
     const loader = new THREE.TextureLoader();
@@ -291,7 +311,9 @@ export class Globe3dComponent implements AfterViewInit, OnDestroy {
   private initLighting(): void {
     // Sun — directional light acts as our sun
     const sun = new THREE.DirectionalLight(0xffffff, 2.4);
-    sun.position.set(5, 2, 5);
+    // From behind the viewer's left shoulder, so the focus market (front of the globe) is in daylight and the
+    // terminator falls off toward the right edge
+    sun.position.copy(this.camera.position).normalize().multiplyScalar(5).add(new THREE.Vector3(-1.3, 0.5, 0));
     this.scene.add(sun);
 
     // Rim light — from behind/below, catches the Earth's edge toward the camera
@@ -491,6 +513,7 @@ export class Globe3dComponent implements AfterViewInit, OnDestroy {
   onResize(): void {
     if (!this.isInitialized) return;
     const { clientWidth: w, clientHeight: h } = this.hostRef.nativeElement;
+    if (!w || !h) return;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
@@ -503,10 +526,12 @@ export class Globe3dComponent implements AfterViewInit, OnDestroy {
       const dt = this.lastTimeMs ? (timeMs - this.lastTimeMs) / 1000 : 0;
       this.lastTimeMs = timeMs;
 
-      // Auto-rotate when user isn't interacting
+      // Idle: a slow sway around the focus market instead of a full spin (a spin carried SA off to the far side
+      // within seconds). Clouds keep drifting on their own.
       if (this.autoRotate && !this.userInteracting && this.earth) {
-        this.earth.rotation.y += this.autoRotateSpeed * dt;
-        if (this.clouds) this.clouds.rotation.y += this.autoRotateSpeed * 1.15 * dt;
+        this.swayTime += dt;
+        this.earth.rotation.y = this.baseRotY + Math.sin(this.swayTime * 0.12) * 0.35;
+        if (this.clouds) this.clouds.rotation.y += this.autoRotateSpeed * 0.4 * dt;
         // Rotate markers along with the earth so they stay pinned to geography
         this.markerGroup.rotation.y = this.earth.rotation.y;
       }
