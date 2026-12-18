@@ -1,11 +1,11 @@
-import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild, ViewChildren, QueryList, computed, inject } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild, ViewChildren, QueryList, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Globe3dComponent, Globe3dMarker } from '@shared/globe-3d/globe-3d.component';
 import { NetworkGlobeComponent } from '@shared/effects/network-globe/network-globe.component';
-import { StreetSceneComponent } from '@shared/street-scene/street-scene.component';
+import { MaquetteComponent } from '@shared/museum/maquette.component';
 import { KintsugiFieldComponent } from '@shared/museum/kintsugi-field.component';
 import { IconComponent } from '@shared/museum/icon.component';
 import { RevealDirective, SoundCueDirective, SpotlightDirective } from '@shared/museum/museum.directives';
@@ -23,7 +23,7 @@ const DIVE_TARGET = { lat: -28.48, lng: 24.99 };
 @Component({
   selector: 'app-landing',
   standalone: true,
-  imports: [CommonModule, RouterLink, Globe3dComponent, NetworkGlobeComponent, StreetSceneComponent,
+  imports: [CommonModule, RouterLink, Globe3dComponent, NetworkGlobeComponent, MaquetteComponent,
     KintsugiFieldComponent, IconComponent, RevealDirective, SpotlightDirective, SoundCueDirective],
   templateUrl: './landing.component.html',
   styleUrl: './landing.component.scss'
@@ -43,6 +43,14 @@ export class LandingComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly comingMarkets = COUNTRIES.filter(c => c.status === 'coming-soon');
   /** The Kintsukuroi field starts mostly broken; scrolling through the section mends it. */
   mendRepair = 0.12;
+
+  /** The street-level maquettes: real listings, real streets. */
+  readonly maquettes = [
+    { id: 'prop-001', no: 'Nº 001', place: 'Sandton', name: 'Sandton Skye Penthouse', lat: -26.1068, lng: 28.0527, radius: 420 },
+    { id: 'prop-007', no: 'Nº 007', place: 'Camps Bay', name: 'Camps Bay Atlantic Villa', lat: -33.9503, lng: 18.3800, radius: 360 },
+    { id: 'prop-012', no: 'Nº 012', place: 'Umhlanga', name: 'Umhlanga Pearls Penthouse', lat: -29.7290, lng: 31.0850, radius: 380 },
+  ];
+  readonly maquette = signal(this.maquettes[0]);
 
   readonly dimensions = [
     { n: '01', title: 'Space', copy: 'Start in orbit. Land on a street. Every piece hangs on one round Earth, with the buildings, roads and neighbourhood drawn around it.' },

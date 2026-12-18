@@ -160,7 +160,33 @@ h2 { font-size: clamp(2.4rem, 5vw, 4.4rem); line-height: 1.02; margin: 0.6rem 0 
   background: #0b0d12; color: #ece5d3;
   @media (max-width: $breakpoint-desktop) { grid-template-columns: 1fr; min-height: auto; }
 }
-.street-scene { position: relative; min-height: 520px; app-street-scene { position: absolute; inset: 0; } @media (max-width: $breakpoint-desktop) { min-height: 60vh; } }
+.street-stage {
+  position: relative; min-height: 640px;
+  // a pool of gallery light on the floor under the plinth
+  background:
+    radial-gradient(ellipse 52% 30% at 50% 62%, rgba(216, 180, 90, 0.10), transparent 70%),
+    radial-gradient(ellipse 80% 70% at 50% 45%, #15161b 0%, #0b0d12 70%);
+  p4d-maquette { position: absolute; inset: 0; }
+  @media (max-width: $breakpoint-desktop) { min-height: 70vh; }
+}
+.stage-placard {
+  position: absolute; left: clamp(1.25rem, 3vw, 2.5rem); bottom: clamp(1.25rem, 3vw, 2.5rem);
+  display: flex; flex-direction: column; gap: 0.2rem; pointer-events: none;
+  padding-left: 0.9rem; border-left: 1px solid rgba(216, 180, 90, 0.5);
+  strong { font-family: $font-serif; font-weight: 400; font-size: 1.25rem; color: #ece5d3; }
+  span:last-child { font-family: $font-mono; font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(236, 229, 211, 0.5); }
+}
+.maquette-picker {
+  display: flex; flex-wrap: wrap; gap: 0.5rem;
+  button {
+    display: inline-flex; align-items: center; gap: 0.6rem; padding: 0.55rem 1rem; border-radius: 999px;
+    border: 1px solid rgba(236, 229, 211, 0.16); background: transparent; color: rgba(236, 229, 211, 0.75);
+    font: inherit; font-size: 0.9rem; cursor: pointer; transition: border-color 0.3s, color 0.3s, background 0.3s;
+    .cat-no { font-size: 0.62rem; }
+    &:hover { border-color: rgba(216, 180, 90, 0.6); color: #ece5d3; }
+    &.on { border-color: #d8b45a; color: #f3d88c; background: rgba(216, 180, 90, 0.08); }
+  }
+}
 .street-copy {
   display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1.1rem; padding: clamp(3rem, 8vw, 7rem);
   .label { color: rgba(236, 229, 211, 0.55); }

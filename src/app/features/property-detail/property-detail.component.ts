@@ -9,7 +9,7 @@ import {
   NeighbourhoodService, NeighbourhoodReport, PlaceCategory, CATEGORY_LABELS, formatDistance
 } from '@core/services/neighbourhood.service';
 import { Property, PropertyFeature } from '@core/models/property.models';
-import { StreetSceneComponent } from '@shared/street-scene/street-scene.component';
+import { MaquetteComponent } from '@shared/museum/maquette.component';
 import { IconComponent } from '@shared/museum/icon.component';
 import { SoundCueDirective } from '@shared/museum/museum.directives';
 import { SoundService } from '@shared/museum/sound.service';
@@ -25,7 +25,7 @@ interface ViewingForm { name: string; email: string; phone: string; preferredDat
 @Component({
   selector: 'app-property-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, StreetSceneComponent, IconComponent, SoundCueDirective],
+  imports: [CommonModule, FormsModule, RouterLink, MaquetteComponent, IconComponent, SoundCueDirective],
   templateUrl: './property-detail.component.html',
   styleUrl: './property-detail.component.scss'
 })

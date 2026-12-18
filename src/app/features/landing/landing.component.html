@@ -97,14 +97,29 @@
 
   <!-- ================= STREET LEVEL ================= -->
   <section class="street">
-    <div class="street-scene" aria-hidden="true">
-      <app-street-scene></app-street-scene>
+    <div class="street-stage">
+      @for (m of [maquette()]; track m.id) {
+        <p4d-maquette [lat]="m.lat" [lng]="m.lng" [radius]="m.radius" />
+      }
+      <div class="stage-placard">
+        <span class="cat-no">{{ maquette().no }}</span>
+        <strong>{{ maquette().name }}</strong>
+        <span>Maquette · {{ maquette().radius * 2 }} m across · the gilded block is the piece</span>
+      </div>
     </div>
     <div class="street-copy">
       <span class="label" p4dReveal>Gallery III — Street level</span>
-      <h2 p4dReveal="1">The buildings <em>are real.</em></h2>
-      <p p4dReveal="2">Heights from OpenStreetMap, drawn in place. Fly into Sandton, Camps Bay or Umhlanga and the skyline is the skyline — not an illustration of one. Each piece sits in its actual block, with the hospitals, schools, police stations and parks around it.</p>
-      <a routerLink="/globe" [queryParams]="{ focus: 'prop-001' }" class="link-arrow" p4dReveal="3" p4dSound>Fly to Sandton <p4d-icon name="arrow-up-right" [size]="16" /></a>
+      <h2 p4dReveal="1">The city, <em>as a maquette.</em></h2>
+      <p p4dReveal="2">Every building cut from OpenStreetMap at its real height and set in porcelain on a lacquer plinth, the roads inlaid in gold. The block the piece stands in is gilded. Drag to turn it.</p>
+      <div class="maquette-picker" p4dReveal="3" role="tablist" aria-label="Choose a maquette">
+        @for (m of maquettes; track m.id) {
+          <button type="button" role="tab" [attr.aria-selected]="m.id === maquette().id" [class.on]="m.id === maquette().id"
+                  (click)="maquette.set(m)" p4dSound>
+            <span class="cat-no">{{ m.no }}</span>{{ m.place }}
+          </button>
+        }
+      </div>
+      <a [routerLink]="['/properties', maquette().id]" class="link-arrow" p4dReveal="4" p4dSound>See the piece <p4d-icon name="arrow-up-right" [size]="16" /></a>
     </div>
   </section>
 

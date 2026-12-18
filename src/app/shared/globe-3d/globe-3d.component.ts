@@ -449,31 +449,39 @@ export class Globe3dComponent implements AfterViewInit, OnDestroy {
   }
 
   private buildMarkerMesh(color: number): THREE.Mesh {
-    // Small glowing dot + outer glow using two sprites would also work;
-    // sticking to a tiny cone + halo for a unique look.
+    // A gilded pin, not a glowing ball: a hairline needle standing off the surface, a small faceted head and a
+    // thin ring on the ground. Sized for the far view and rescaled every frame to keep one size on screen
+    // (see scaleMarkers), so the dive never swells them into blobs. Local -Y points away from the globe.
     const group = new THREE.Group() as unknown as THREE.Mesh;
+    const gold = new THREE.MeshBasicMaterial({ color });
 
-    const dotGeo  = new THREE.SphereGeometry(0.012, 16, 16);
-    const dotMat  = new THREE.MeshBasicMaterial({ color });
-    const dot     = new THREE.Mesh(dotGeo, dotMat);
+    const needleGeo = new THREE.CylinderGeometry(0.0009, 0.0009, 0.05, 6);
+    const needle = new THREE.Mesh(needleGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75 }));
+    needle.position.y = -0.025;
 
-    const haloGeo = new THREE.SphereGeometry(0.03, 24, 24);
-    const haloMat = new THREE.MeshBasicMaterial({
-      color,
-      transparent: true,
-      opacity: 0.28,
-      depthWrite: false
-    });
-    const halo = new THREE.Mesh(haloGeo, haloMat);
+    const headGeo = new THREE.OctahedronGeometry(0.0075, 0);
+    const head = new THREE.Mesh(headGeo, gold);
+    head.position.y = -0.052;
 
-    // Parent "mesh" is actually a group; we cast because Three allows it for
-    // scene-graph children even though typings expect Mesh.
-    (group as unknown as THREE.Object3D).add(dot);
-    (group as unknown as THREE.Object3D).add(halo);
-    // Expose a geometry/material pair so dispose loop works
-    (group as any).geometry = dotGeo;
-    (group as any).material = dotMat;
+    const ringGeo = new THREE.RingGeometry(0.009, 0.0108, 40);
+    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = Math.PI / 2;
+
+    (group as unknown as THREE.Object3D).add(needle, head, ring);
+    // Expose a geometry/material pair so the dispose loop works
+    (group as any).geometry = headGeo;
+    (group as any).material = gold;
     return group;
+  }
+
+  /** Keep every pin the same size on screen whatever the camera distance (far view = designed size). */
+  private scaleMarkers(): void {
+    const tmp = new THREE.Vector3();
+    for (const { mesh } of this.markerMeshes) {
+      mesh.getWorldPosition(tmp);
+      const d = tmp.distanceTo(this.camera.position);
+      mesh.scale.setScalar(THREE.MathUtils.clamp(d / 2.4, 0.04, 1.4));
+    }
   }
 
   private latLngToVector3(lat: number, lng: number, radius: number): THREE.Vector3 {
@@ -542,6 +550,7 @@ export class Globe3dComponent implements AfterViewInit, OnDestroy {
       this.maybeFireAtmosphereEntry(camDist);
 
       this.controls.update();
+      this.scaleMarkers();
       this.renderer.render(this.scene, this.camera);
       this.animationId = requestAnimationFrame(tick);
     };

@@ -143,8 +143,14 @@
 }
 
 .scene-frame {
-  position: relative; height: 380px; border-radius: 10px; overflow: hidden;
-  border: 1px solid var(--p4d-border); background: #0b0d12;
+  position: relative; height: 460px; border-radius: 10px; overflow: hidden;
+  border: 1px solid var(--p4d-border);
+  background: radial-gradient(ellipse 55% 32% at 50% 62%, rgba(216, 180, 90, 0.1), transparent 70%), radial-gradient(ellipse 80% 70% at 50% 45%, #15161b, #0b0d12 70%);
+  p4d-maquette { position: absolute; inset: 0; }
+}
+.shot-scene {
+  background: radial-gradient(ellipse 80% 70% at 50% 45%, #15161b, #0b0d12 70%);
+  p4d-maquette { position: absolute; inset: 0; }
 }
 .scene-cta {
   position: absolute; right: 1rem; bottom: 1rem; padding: 0.55rem 0.95rem; border-radius: 999px;

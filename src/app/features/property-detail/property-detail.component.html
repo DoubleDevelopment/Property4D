@@ -40,9 +40,8 @@
           }
         } @else {
           <div class="shot shot-main shot-scene">
-            <app-street-scene [lat]="p.coordinates.lat" [lng]="p.coordinates.lng" [zoom]="16" [pitch]="60" [orbitDegPerSec]="1.6" />
-            <span class="pin" aria-hidden="true"></span>
-            <span class="scene-note">No photos yet: this is the block, drawn from OpenStreetMap</span>
+            <p4d-maquette [lat]="p.coordinates.lat" [lng]="p.coordinates.lng" [radius]="320" />
+            <span class="scene-note">No photos yet: this is its block as a maquette, from OpenStreetMap</span>
           </div>
         }
         <div class="badges">
@@ -118,10 +117,9 @@
             <section class="block">
               <span class="label">In situ</span>
               <h2>The <em>block</em></h2>
-              <p class="sub">The street around it in 3D, with real building heights from OpenStreetMap.</p>
+              <p class="sub">The streets around it as a maquette: every building at its real height from OpenStreetMap, the piece in gold. Drag to turn it.</p>
               <div class="scene-frame">
-                <app-street-scene [lat]="p.coordinates.lat" [lng]="p.coordinates.lng" [zoom]="16" [pitch]="60" [orbitDegPerSec]="1.6" />
-                <span class="pin" aria-hidden="true"></span>
+                <p4d-maquette [lat]="p.coordinates.lat" [lng]="p.coordinates.lng" [radius]="320" />
                 <a class="scene-cta" [routerLink]="['/globe']" [queryParams]="{ focus: p.id }">Explore it on the globe →</a>
               </div>
             </section>
